@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#06090f">
+<title>树洞后台</title>
+<!--
+  树洞后台 · 单文件
+  依赖：supabase.sql + admin.sql 已执行；登录账号已加入 public.admins。
+  登录用 Supabase Auth 邮箱密码，token 只存在本标签页（sessionStorage）。
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #06090f; }
+  body { font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif; color: #e8eef7; font-size: 13px; }
+  button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px 60px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 18px 0 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .brand { font-family: "Noto Serif SC", Georgia, serif; letter-spacing: .22em; color: #cbb99f; font-size: 14px; }
+  .me { display: flex; gap: 12px; align-items: center; color: #71859a; font-size: 12px; }
+  .link { background: transparent; border: 0; color: #9db0c3; cursor: pointer; padding: 0; }
+  .link:hover { color: #e8c08a; }
+
+  .login { max-width: 340px; margin: 12vh auto 0; }
+  .login h1 { font-family: "Noto Serif SC", Georgia, serif; font-weight: 500; font-size: 20px; letter-spacing: .3em; color: #f5ead9; margin: 0 0 6px; }
+  .login p { color: #71859a; margin: 0 0 22px; line-height: 1.7; }
+  .field { width: 100%; padding: 11px 13px; margin-bottom: 10px; border-radius: 11px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+  .field:focus { outline: none; border-color: rgba(232,192,138,.55); }
+  .primary { width: 100%; padding: 11px; border: 0; border-radius: 11px; background: #e8c08a; color: #1e160c; font-weight: 500; letter-spacing: .1em; cursor: pointer; }
+  .primary:disabled { opacity: .5; cursor: progress; }
+  .err { min-height: 18px; color: #e0906a; font-size: 12px; margin-top: 10px; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 16px 0; }
+  .stat { padding: 11px 13px; border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); }
+  .stat b { display: block; font-size: 20px; font-weight: 500; color: #f5ead9; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; color: #71859a; }
+  .stat i { font-style: normal; color: #c9a273; font-size: 11px; margin-left: 4px; }
+  .stat.warn b { color: #f0a274; }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .bar .field { width: auto; flex: 1 1 200px; margin: 0; }
+  .bar select.field { flex: 0 0 auto; }
+  .seg { display: flex; flex-wrap: wrap; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; background: transparent; color: #7f92a6; padding: 5px 12px; border-radius: 999px; cursor: pointer; font-size: 12px; }
+  .seg button.on { background: #e8c08a; color: #1e160c; font-weight: 500; }
+
+  .row { padding: 13px 14px; margin-bottom: 8px; border-radius: 13px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.065); border-left: 2px solid rgba(232,192,138,.3); }
+  .row.hid { opacity: .55; border-left-color: #6d7f92; }
+  .row.rep { border-left-color: #e0906a; }
+  .body { font-family: "Noto Serif SC", Georgia, serif; font-size: 14px; line-height: 1.8; color: #dbe4ef; white-space: pre-wrap; word-break: break-word; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 8px; font-size: 11.5px; color: #63768b; }
+  .pill { border-radius: 999px; padding: 1px 8px; font-size: 10.5px; border: 1px solid rgba(255,255,255,.14); color: #8fa2b6; }
+  .pill.r { border-color: rgba(224,144,106,.5); color: #f0a274; }
+  .pill.h { border-color: rgba(255,255,255,.2); color: #9aa9b8; }
+  .pill.s { border-color: rgba(232,192,138,.35); color: #c9a273; }
+  .acts { margin-left: auto; display: flex; gap: 12px; }
+  .act { background: transparent; border: 0; cursor: pointer; padding: 0; color: #9db0c3; font-size: 12px; }
+  .act:hover { color: #e8c08a; }
+  .act.danger { color: #d98a6a; }
+  .act.danger.arm { color: #fff; background: #b4553a; border-radius: 6px; padding: 1px 8px; }
+
+  .cms { margin-top: 10px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,.08); }
+  .cm { padding: 8px 0 8px 10px; border-left: 1px solid rgba(255,255,255,.08); margin-top: 4px; }
+  .cm.hid { opacity: .5; }
+  .cm .body { font-family: inherit; font-size: 13px; }
+
+  .empty { padding: 30px 0; text-align: center; color: #56697d; }
+  .more { display: block; margin: 14px auto 0; padding: 8px 18px; border-radius: 999px; background: transparent; border: 1px solid rgba(255,255,255,.14); color: #9db0c3; cursor: pointer; }
+
+  .danger-zone { margin-top: 34px; padding: 14px; border-radius: 13px; border: 1px solid rgba(217,138,106,.3); color: #8b9bad; font-size: 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .danger-zone b { color: #e0a080; font-weight: 500; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(10,15,22,.96); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 8px 16px; font-size: 12px; color: #e7dccb; z-index: 9; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <section id="loginView" class="login" hidden>
+    <h1>树洞后台</h1>
+    <p>用 Supabase 里建好的管理员账号登录。</p>
+    <form id="loginForm">
+      <input class="field" id="email" type="email" placeholder="邮箱" autocomplete="username" required>
+      <input class="field" id="pw" type="password" placeholder="密码" autocomplete="current-password" required>
+      <button class="primary" id="loginBtn">登录</button>
+    </form>
+    <div class="err" id="loginErr"></div>
+  </section>
+
+  <section id="appView" hidden>
+    <header>
+      <span class="brand">树洞后台</span>
+      <span class="me"><span id="who"></span><a class="link" href="./" target="_blank" rel="noopener">看前台</a><button class="link" id="logout">退出</button></span>
+    </header>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="bar">
+      <input class="field" id="q" placeholder="搜内容或笔名，回车">
+      <select class="field" id="tag">
+        <option value="">全部分类</option>
+        <option>身体</option><option>穿着</option><option>场景</option>
+        <option>玩法</option><option>角色</option><option>收藏</option>
+      </select>
+      <div class="seg" id="filters">
+        <button data-f="all" class="on">全部</button>
+        <button data-f="reported">被举报</button>
+        <button data-f="hidden">已隐藏</button>
+        <button data-f="real">真实</button>
+        <button data-f="seed">填充</button>
+      </div>
+    </div>
+
+    <div id="list"></div>
+    <button class="more" id="more" hidden>加载更多</button>
+
+    <div class="danger-zone">
+      <span><b>填充内容</b>：执行 seed.sql 插进去的帖子和评论。真实内容够多了就清掉。</span>
+      <button class="act danger" id="purge">清空填充内容</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  const CFG = { url: 'https://usotdzrbnhqswjbxxtxu.supabase.co', key: 'sb_publishable_ToNuQXVGpeK6HSEN34_oZQ_D2GdqnHF' };
+  const BASE = CFG.url.replace(/\/$/, '');
+  const PAGE = 30;
+  const SK = 'shudong_admin_session';
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function when(ts) {
+    const m = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
+    if (m < 1) return '刚刚';
+    if (m < 60) return m + ' 分钟前';
+    if (m < 1440) return Math.floor(m / 60) + ' 小时前';
+    return Math.floor(m / 1440) + ' 天前';
+  }
+  function toast(m) {
+    const t = document.createElement('div'); t.className = 'toast'; t.textContent = m;
+    document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+  }
+
+  /* ===== 登录态 ===== */
+  let sess = null;
+  try { sess = JSON.parse(sessionStorage.getItem(SK) || 'null'); } catch (e) {}
+  const save = s => { sess = s; try { s ? sessionStorage.setItem(SK, JSON.stringify(s)) : sessionStorage.removeItem(SK); } catch (e) {} };
+
+  async function auth(grant, body) {
+    const r = await fetch(BASE + '/auth/v1/token?grant_type=' + grant, {
+      method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error_description || j.msg || j.message || ('登录失败 ' + r.status));
+    return { at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000, email: j.user && j.user.email };
+  }
+  async function token() {
+    if (!sess) throw new Error('auth');
+    if (Date.now() > sess.exp - 60000) {
+      try { save({ ...(await auth('refresh_token', { refresh_token: sess.rt })), email: sess.email }); }
+      catch (e) { save(null); throw new Error('auth'); }
+    }
+    return sess.at;
+  }
+
+  async function rpc(fn, args) {
+    let r;
+    try {
+      r = await fetch(BASE + '/rest/v1/rpc/' + fn, {
+        method: 'POST',
+        headers: { apikey: CFG.key, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(args || {})
+      });
+    } catch (e) { if (e.message === 'auth') { showLogin('登录过期了，重新登一下。'); } throw e; }
+    if (r.status === 401 && !/forbidden/.test(await r.clone().text())) { save(null); showLogin('登录过期了，重新登一下。'); throw new Error('auth'); }
+    const t = await r.text();
+    if (!r.ok) {
+      if (/forbidden/.test(t)) { showLogin('这个账号不是管理员。在 admins 表里加上它再试。'); save(null); }
+      throw new Error(t);
+    }
+    return t ? JSON.parse(t) : null;
+  }
+
+  function showLogin(msg) {
+    $('appView').hidden = true; $('loginView').hidden = false;
+    $('loginErr').textContent = msg || '';
+  }
+  async function showApp() {
+    $('loginView').hidden = true; $('appView').hidden = false;
+    $('who').textContent = sess.email || '';
+    await Promise.all([loadStats(), loadList(true)]);
+  }
+
+  $('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('loginBtn'); btn.disabled = true; $('loginErr').textContent = '';
+    try {
+      save(await auth('password', { email: $('email').value.trim(), password: $('pw').value }));
+      $('pw').value = '';
+      await showApp();
+    } catch (err) {
+      if (!$('loginView').hidden) $('loginErr').textContent = /Invalid login/i.test(err.message) ? '邮箱或密码不对。' : (err.message === 'auth' ? '' : err.message.slice(0, 120));
+    } finally { btn.disabled = false; }
+  });
+  $('logout').addEventListener('click', () => {
+    if (sess) fetch(BASE + '/auth/v1/logout', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + sess.at } }).catch(() => {});
+    save(null); showLogin('');
+  });
+
+  /* ===== 数据 ===== */
+  async function loadStats() {
+    try {
+      const s = await rpc('admin_stats');
+      const cell = (n, label, extra, cls) => '<div class="stat' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + label + (extra ? '<i>' + extra + '</i>' : '') + '</span></div>';
+      $('stats').innerHTML =
+        cell(s.posts, '帖子', '今天 +' + s.posts_today) +
+        cell(s.comments, '评论', '今天 +' + s.comments_today) +
+        cell(s.reported, '待处理举报', '', s.reported ? 'warn' : '') +
+        cell(s.hidden, '已隐藏') +
+        cell(s.seed, '填充帖子');
+    } catch (e) {}
+  }
+
+  let filter = 'all', offset = 0, loading = false;
+  async function loadList(reset) {
+    if (loading) return; loading = true;
+    if (reset) { offset = 0; $('list').innerHTML = '<div class="empty">加载中…</div>'; }
+    try {
+      const rows = await rpc('admin_list', { p_q: $('q').value.trim(), p_tag: $('tag').value, p_filter: filter, p_limit: PAGE, p_offset: offset });
+      if (reset) $('list').innerHTML = '';
+      if (reset && !rows.length) $('list').innerHTML = '<div class="empty">没有符合条件的帖子。</div>';
+      rows.forEach(r => $('list').appendChild(postEl(r)));
+      offset += rows.length;
+      $('more').hidden = rows.length < PAGE;
+    } catch (e) {
+      if (e.message !== 'auth' && reset) $('list').innerHTML = '<div class="empty">没加载出来：' + esc(String(e.message).slice(0, 100)) + '</div>';
+    } finally { loading = false; }
+  }
+
+  // 危险操作：点一次变「确认」，3 秒内再点才执行
+  function armed(btn, label, fn) {
+    btn.addEventListener('click', async e => {
+      e.stopPropagation();
+      if (!btn.classList.contains('arm')) {
+        btn.classList.add('arm'); btn.textContent = '确认' + label + '？';
+        setTimeout(() => { btn.classList.remove('arm'); btn.textContent = label; }, 3000);
+        return;
+      }
+      btn.disabled = true;
+      try { await fn(); } catch (err) { if (err.message !== 'auth') toast('没成功：' + String(err.message).slice(0, 60)); btn.disabled = false; }
+    });
+  }
+
+  function postEl(r) {
+    const d = document.createElement('div');
+    d.className = 'row' + (r.hidden ? ' hid' : '') + (r.report_count ? ' rep' : '');
+    d.innerHTML =
+      '<div class="body">' + esc(r.body) + '</div>' +
+      '<div class="meta">' +
+        '<span>' + esc(r.name) + '</span>' +
+        (r.tag ? '<span>' + esc(r.tag) + '</span>' : '') +
+        '<span>' + when(r.created_at) + '</span>' +
+        '<span>同好 ' + r.likes + '</span>' +
+        (r.report_count ? '<span class="pill r">举报 ' + r.report_count + '</span>' : '') +
+        (r.hidden ? '<span class="pill h">已隐藏</span>' : '') +
+        (r.is_seed ? '<span class="pill s">填充</span>' : '') +
+        '<span class="acts">' +
+          '<button class="act" data-a="cm">评论 ' + r.cm_count + '</button>' +
+          (r.report_count ? '<button class="act" data-a="clear">清举报</button>' : '') +
+          '<button class="act" data-a="hide">' + (r.hidden ? '恢复' : '隐藏') + '</button>' +
+          '<button class="act danger" data-a="del">删除</button>' +
+        '</span>' +
+      '</div>' +
+      '<div class="cms" hidden></div>';
+
+    const q = a => d.querySelector('[data-a="' + a + '"]');
+    q('cm').addEventListener('click', () => toggleCms(r, d));
+    if (q('clear')) q('clear').addEventListener('click', async () => {
+      try { await rpc('admin_clear_reports', { p_secret: r.id }); r.report_count = 0; d.replaceWith(postEl(r)); loadStats(); toast('举报已清'); }
+      catch (e) { if (e.message !== 'auth') toast('没成功'); }
+    });
+    q('hide').addEventListener('click', async () => {
+      try {
+        await rpc('admin_set_hidden', { p_kind: 'post', p_id: r.id, p_hidden: !r.hidden });
+        r.hidden = !r.hidden; d.replaceWith(postEl(r)); loadStats();
+        toast(r.hidden ? '已隐藏，前台看不到了' : '已恢复');
+      } catch (e) { if (e.message !== 'auth') toast('没成功'); }
+    });
+    armed(q('del'), '删除', async () => {
+      await rpc('admin_delete', { p_kind: 'post', p_id: r.id });
+      d.remove(); loadStats(); toast('删掉了，连同评论');
+    });
+    return d;
+  }
+
+  async function toggleCms(r, d) {
+    const box = d.querySelector('.cms');
+    if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false; box.innerHTML = '<div class="meta">加载中…</div>';
+    try {
+      const arr = await rpc('admin_comments', { p_secret: r.id });
+      box.innerHTML = arr.length ? '' : '<div class="meta">没有评论。</div>';
+      arr.forEach(c => box.appendChild(cmEl(c, r, d)));
+    } catch (e) { box.innerHTML = '<div class="meta">没加载出来。</div>'; }
+  }
+
+  function cmEl(c, r, postRow) {
+    const d = document.createElement('div');
+    d.className = 'cm' + (c.hidden ? ' hid' : '');
+    d.innerHTML =
+      '<div class="body">' + esc(c.body) + '</div>' +
+      '<div class="meta"><span>' + esc(c.name) + '</span><span>' + when(c.created_at) + '</span><span>顶 ' + c.likes + '</span>' +
+      (c.report_count ? '<span class="pill r">举报 ' + c.report_count + '</span>' : '') +
+      (c.hidden ? '<span class="pill h">已隐藏</span>' : '') +
+      '<span class="acts"><button class="act" data-a="hide">' + (c.hidden ? '恢复' : '隐藏') + '</button>' +
+      '<button class="act danger" data-a="del">删除</button></span></div>';
+    d.querySelector('[data-a="hide"]').addEventListener('click', async () => {
+      try {
+        await rpc('admin_set_hidden', { p_kind: 'comment', p_id: c.id, p_hidden: !c.hidden });
+        c.hidden = !c.hidden; d.replaceWith(cmEl(c, r, postRow)); loadStats();
+      } catch (e) { if (e.message !== 'auth') toast('没成功'); }
+    });
+    armed(d.querySelector('[data-a="del"]'), '删除', async () => {
+      await rpc('admin_delete', { p_kind: 'comment', p_id: c.id });
+      d.remove(); r.cm_count = Math.max(0, r.cm_count - 1);
+      const b = postRow.querySelector('[data-a="cm"]'); if (b) b.textContent = '评论 ' + r.cm_count;
+      loadStats(); toast('评论删掉了');
+    });
+    return d;
+  }
+
+  /* ===== 筛选 ===== */
+  $('q').addEventListener('keydown', e => { if (e.key === 'Enter') loadList(true); });
+  $('tag').addEventListener('change', () => loadList(true));
+  [...$('filters').children].forEach(b => b.addEventListener('click', () => {
+    filter = b.dataset.f;
+    [...$('filters').children].forEach(x => x.classList.toggle('on', x === b));
+    loadList(true);
+  }));
+  $('more').addEventListener('click', () => loadList(false));
+
+  armed($('purge'), '清空填充内容', async () => {
+    const n = await rpc('admin_purge_seed');
+    toast('清掉了 ' + n + ' 条填充帖子');
+    $('purge').disabled = false;
+    loadStats(); loadList(true);
+  });
+
+  if (sess) showApp().catch(() => {}); else showLogin('');
+})();
+</script>
+</body>
+</html>

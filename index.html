@@ -110,6 +110,10 @@
   .top1 { background: transparent; border: 0; cursor: pointer; color: #5b6e82; font-size: 10.5px; font-family: inherit; padding: 0; margin-left: auto; }
   .cmDel + .top1, .top1 + .cmDel { margin-left: 10px; }
   .top1.on { color: #e8c08a; }
+  .rep { background: transparent; border: 0; cursor: pointer; color: #4f6175; font-size: 10.5px; font-family: inherit; padding: 0; }
+  .rep.arm { color: #e0906a; }
+  .rep:disabled { cursor: default; color: #3f5064; }
+  .detailBody .meta .rep { margin-left: auto; }
   .cmHot { margin-top: 10px; padding: 12px 13px; border-radius: 12px; background: rgba(232,192,138,.07); border: 1px solid rgba(232,192,138,.22); }
   .hotTag { font-size: 9.5px; letter-spacing: .12em; color: #1e160c; background: #e8c08a; border-radius: 999px; padding: 2px 7px; margin-right: 2px; }
 
@@ -674,8 +678,11 @@
       '<div class="card"><p>' + esc(it.body) + '</p><div class="meta"><span class="name">' + esc(it.name || '匿名') + '</span>' +
       (it.tag ? '<span class="dot"></span><span>' + esc(it.tag) + '</span>' : '') +
       '<span class="dot"></span><span>' + when(it.created_at) + '</span>' +
-      '<button class="same' + (liked.has(id) ? ' on' : '') + '">同好 <span>' + (it.likes || 0) + '</span></button></div></div>';
+      '<button class="same' + (liked.has(id) ? ' on' : '') + '">同好 <span>' + (it.likes || 0) + '</span></button>' +
+      (myIds().includes(id) ? '' : repBtn(id)) + '</div></div>';
     document.getElementById('detailBody').querySelector('.same').addEventListener('click', e => like(it, e.currentTarget));
+    const rb = document.getElementById('detailBody').querySelector('.rep');
+    if (rb) rb.addEventListener('click', e => reportIt('post', id, e.currentTarget));
     document.getElementById('cmCount').textContent = n ? n + ' 条回应' : '还没有回应';
     renderCm(id);
     markSeen(id);
@@ -701,11 +708,35 @@
     const d = document.createElement('div');
     d.className = 'cm' + (c.mine ? ' cmMine' : '');
     d.innerHTML = '<p>' + esc(c.body) + '</p><div class="cmMeta"><span class="name">' + esc(c.name) + '</span><span>' + when(c.created_at) + '</span>' +
-      (c.mine ? '<button class="cmDel">删掉</button>' : '') +
+      (c.mine ? '<button class="cmDel">删掉</button>' : repBtn(c.id)) +
       '<button class="top1' + (cmLiked.has(c.id) ? ' on' : '') + '">顶 <span>' + (c.likes || 0) + '</span></button></div>';
     d.querySelector('.top1').addEventListener('click', e => topCm(id, c, e.currentTarget));
     if (c.mine) d.querySelector('.cmDel').addEventListener('click', () => delCm(id, c.id));
+    const rb = d.querySelector('.rep');
+    if (rb) rb.addEventListener('click', e => reportIt('comment', c.id, e.currentTarget));
     return d;
+  }
+
+  /* ===== 举报：点一次变「确认举报？」，3 秒内再点才发 ===== */
+  const reported = new Set(st.get(K + '_reported', []));
+  function repBtn(id) {
+    return reported.has(id) ? '<button class="rep" disabled>已举报</button>' : '<button class="rep">举报</button>';
+  }
+  function reportIt(kind, id, btn) {
+    if (reported.has(id)) return;
+    if (!btn.classList.contains('arm')) {
+      btn.classList.add('arm'); btn.textContent = '确认举报？';
+      setTimeout(() => { if (!reported.has(id)) { btn.classList.remove('arm'); btn.textContent = '举报'; } }, 3000);
+      return;
+    }
+    reported.add(id); st.set(K + '_reported', [...reported]);
+    btn.classList.remove('arm'); btn.textContent = '已举报'; btn.disabled = true;
+    toast('收到了，会有人看');
+    if (LIVE && !String(id).startsWith('tmp')) {
+      rpc('report', kind === 'post'
+        ? { p_secret: id, p_comment: null, p_reason: null }
+        : { p_secret: null, p_comment: id, p_reason: null }).catch(() => {});
+    }
   }
 
   function renderCm(id) {
