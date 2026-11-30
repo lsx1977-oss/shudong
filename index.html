@@ -316,8 +316,19 @@
   /* ===== 1) 接库 ===== */
   const CFG = { url: '', key: '' };
   const LIVE = !!(CFG.url && CFG.key);
-  const T = CFG.url.replace(/\/$/, '') + '/rest/v1/secrets';
-  const TC = CFG.url.replace(/\/$/, '') + '/rest/v1/comments';
+  const API = CFG.url.replace(/\/$/, '') + '/rest/v1';
+  const HDR = { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' };
+  async function rpc(fn, args) {
+    const r = await fetch(API + '/rpc/' + fn, { method: 'POST', headers: HDR, body: JSON.stringify(args) });
+    if (!r.ok) throw new Error(fn + ' ' + r.status);
+    const t = await r.text();
+    return t ? JSON.parse(t) : null;
+  }
+  async function get(path) {
+    const r = await fetch(API + path, { headers: HDR });
+    if (!r.ok) throw new Error(path + ' ' + r.status);
+    return r.json();
+  }
 
   /* ===== 2) 接登录态 ===== */
   const QS = new URLSearchParams(location.search);
@@ -559,8 +570,12 @@
   };
 
   let items = [], poller = null;
-  let cms = st.get(K + '_cms', null);
+  // 本机模式：评论存 localStorage；接库模式：评论只在内存里缓存，数量以库为准
+  let cms = LIVE ? {} : st.get(K + '_cms', null);
   if (!cms) { cms = JSON.parse(JSON.stringify(seedCm)); st.set(K + '_cms', cms); }
+  const saveCms = () => { if (!LIVE) st.set(K + '_cms', cms); };
+  const cnt = {};                          // 接库模式下每条的评论数
+  const myCm = st.get(K + '_mycm', {});    // 我发的评论：id -> del_key
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function when(ts) {
@@ -572,7 +587,7 @@
   }
   const liked = new Set(st.get(K + '_liked', []));
   const cmLiked = new Set(st.get(K + '_cmliked', []));
-  const cmCount = id => (cms[id] || []).length;
+  const cmCount = id => LIVE ? (cnt[id] || 0) : (cms[id] || []).length;
   const myIds = () => st.get(K + '_mine', []).map(m => m.id);
 
   function unreadCount() {
@@ -645,12 +660,18 @@
   }
   setInterval(tickRecall, 1000);
 
-  function recall(id) {
+  async function recall(id) {
+    if (LIVE) {
+      const rec = st.get(K + '_mine', []).find(m => m.id === id);
+      try {
+        const ok = await rpc('delete_secret', { p_id: id, p_key: rec && rec.k });
+        if (!ok) { toast('收不回了，已经超过 10 分钟'); return; }
+      } catch (e) { toast('没收回来，再试一次'); return; }
+    }
     items = items.filter(x => x.id !== id);
     st.set(K + '_mine', st.get(K + '_mine', []).filter(m => m.id !== id));
     st.set(K + '_own', st.get(K + '_own', []).filter(x => x.id !== id));
     render(); toast('收回来了');
-    if (LIVE) fetch(T + '?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key } }).catch(() => {});
   }
 
   async function like(it, btn) {
@@ -658,7 +679,7 @@
     liked.add(it.id); st.set(K + '_liked', [...liked]);
     it.likes = (it.likes || 0) + 1;
     btn.classList.add('on'); btn.querySelector('span').textContent = it.likes;
-    if (LIVE) fetch(CFG.url.replace(/\/$/, '') + '/rest/v1/rpc/like_secret', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: it.id }) }).catch(() => {});
+    if (LIVE) rpc('like_secret', { p_id: it.id }).catch(() => {});
   }
 
   function openDetail(id) {
@@ -676,6 +697,21 @@
     renderCm(id);
     markSeen(id);
     show('detail');
+    if (LIVE) loadCm(id);
+  }
+
+  async function loadCm(id) {
+    if (String(id).startsWith('tmp')) return;
+    try {
+      const arr = await get('/comments?secret_id=eq.' + encodeURIComponent(id) +
+        '&select=id,body,name,likes,created_at&order=created_at.asc&limit=200');
+      arr.forEach(c => { c.mine = !!myCm[c.id]; });
+      cms[id] = arr; cnt[id] = arr.length;
+      if (curId !== id) return;
+      renderCm(id);
+      document.getElementById('cmCount').textContent = arr.length ? arr.length + ' 条回应' : '还没有回应';
+      markSeen(id);
+    } catch (e) {}
   }
 
   function cmEl(c, id) {
@@ -716,29 +752,51 @@
     cmLiked.add(c.id); st.set(K + '_cmliked', [...cmLiked]);
     c.likes = (c.likes || 0) + 1;
     renderCm(id);
-    if (LIVE) fetch(CFG.url.replace(/\/$/, '') + '/rest/v1/rpc/top_comment', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: c.id }) }).catch(() => {});
+    if (LIVE) rpc('top_comment', { p_id: c.id }).catch(() => {});
   }
 
-  function addCm() {
+  let cmBusy = false;
+  async function addCm() {
     const inp = document.getElementById('cmInput');
     const v = inp.value.trim();
-    if (!v || !curId) return;
+    if (!v || !curId || cmBusy) return;
+    const sid = curId;
     const c = { id: 'c' + Date.now(), name, body: v, likes: 0, created_at: new Date().toISOString(), mine: true };
-    cms[curId] = [...(cms[curId] || []), c];
-    st.set(K + '_cms', cms);
     inp.value = '';
-    renderCm(curId);
-    document.getElementById('cmCount').textContent = cmCount(curId) + ' 条回应';
+    if (LIVE) {
+      cmBusy = true;
+      try {
+        const row = (await rpc('post_comment', { p_secret: sid, p_body: v, p_name: name }))[0];
+        c.id = row.id; c.created_at = row.created_at;
+        myCm[row.id] = row.del_key; st.set(K + '_mycm', myCm);
+        cnt[sid] = (cnt[sid] || 0) + 1;
+      } catch (e) {
+        inp.value = v; toast('没发出去，再试一次'); return;
+      } finally { cmBusy = false; }
+    }
+    cms[sid] = [...(cms[sid] || []), c];
+    saveCms();
+    if (curId === sid) {
+      renderCm(sid);
+      document.getElementById('cmCount').textContent = cmCount(sid) + ' 条回应';
+    }
     render();
     toast('说出去了');
-    if (LIVE) fetch(TC, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ secret_id: curId, body: v, name }) }).catch(() => {});
   }
   document.getElementById('cmSend').addEventListener('click', addCm);
   document.getElementById('cmInput').addEventListener('keydown', e => { if (e.key === 'Enter') addCm(); });
 
-  function delCm(id, cid) {
+  async function delCm(id, cid) {
+    if (LIVE) {
+      try {
+        const ok = await rpc('delete_comment', { p_id: cid, p_key: myCm[cid] });
+        if (!ok) { toast('删不掉，这条可能已经没了'); return; }
+      } catch (e) { toast('没删掉，再试一次'); return; }
+      delete myCm[cid]; st.set(K + '_mycm', myCm);
+      cnt[id] = Math.max(0, (cnt[id] || 1) - 1);
+    }
     cms[id] = (cms[id] || []).filter(c => c.id !== cid);
-    st.set(K + '_cms', cms);
+    saveCms();
     renderCm(id);
     document.getElementById('cmCount').textContent = cmCount(id) ? cmCount(id) + ' 条回应' : '还没有回应';
     render();
@@ -772,9 +830,11 @@
     if (!LIVE) { items = [...st.get(K + '_own', []), ...seed]; render(); return; }
     if (spin) list.innerHTML = '<div class="empty">听着…</div>';
     try {
-      const r = await fetch(T + '?select=id,body,tag,name,likes,created_at&order=created_at.desc&limit=50', { headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key } });
-      if (!r.ok) throw 0;
-      items = await r.json(); render();
+      const rows = await get('/secrets_feed?select=id,body,tag,name,likes,created_at,cm_count&order=created_at.desc&limit=50');
+      rows.forEach(r => { cnt[r.id] = r.cm_count || 0; });
+      const pending = items.filter(x => String(x.id).startsWith('tmp'));
+      items = [...pending, ...rows]; render();
+      if (curId && document.getElementById('detail').classList.contains('on')) loadCm(curId);
     } catch (e) { list.innerHTML = '<div class="empty">墙那边没回应。</div>'; }
   }
   document.getElementById('refresh').addEventListener('click', () => { load(true); toast('重新听了一下'); });
@@ -831,19 +891,19 @@
       return;
     }
     try {
-      const r = await fetch(T, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ body, tag: sTag, name, uid: UID }) });
-      if (!r.ok) throw 0;
-      const s = await r.json();
+      const row = (await rpc('post_secret', { p_body: body, p_tag: sTag, p_name: name }))[0];
+      if (!row) throw 0;
       const i = items.findIndex(x => x.id === draft.id);
-      if (i > -1 && s[0]) {
-        items[i] = s[0];
-        st.set(K + '_mine', st.get(K + '_mine', []).map(m => m.id === draft.id ? { ...m, id: s[0].id } : m));
-      }
+      if (i > -1) items[i] = { ...draft, id: row.id, created_at: row.created_at };
+      cnt[row.id] = 0;
+      st.set(K + '_mine', st.get(K + '_mine', []).map(m => m.id === draft.id ? { ...m, id: row.id, k: row.del_key } : m));
       render();
     } catch (e) {
       hint.textContent = '没送出去，内容还你。';
       ta.value = body; count.textContent = body.length + '/200'; show('write');
-      items = items.filter(x => x.id !== draft.id); render();
+      items = items.filter(x => x.id !== draft.id);
+      st.set(K + '_mine', st.get(K + '_mine', []).filter(m => m.id !== draft.id));
+      render();
     } finally { busy = false; send.disabled = false; }
   });
 
@@ -865,7 +925,7 @@
       body: SIM[Math.floor(Math.random() * SIM.length)],
       likes: Math.floor(Math.random() * 3), created_at: new Date().toISOString()
     }];
-    st.set(K + '_cms', cms);
+    saveCms();
     render(); paintUnread();
     if (curId === id) { renderCm(id); document.getElementById('cmCount').textContent = cmCount(id) + ' 条回应'; markSeen(id); }
   }, 22000);
