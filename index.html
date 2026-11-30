@@ -14,8 +14,8 @@
   3) 广告间距：搜 "i % 5 === 4"，改 5 就是每 5 条一条
   4) 热评阈值：搜 ">= 15"
 
-  接入真壳时：删掉 <nav class="tabbar">，把 .content 的滚动和
-  safe-area 交给 app 容器；评论输入条改成 app 的固定底栏。
+  接入真壳时：把 .content 的滚动和 safe-area 交给 app 容器；
+  评论输入条改成 app 的固定底栏。
 -->
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -29,7 +29,7 @@
     display: flex; flex-direction: column; overflow: hidden;
     background: radial-gradient(120% 55% at 50% 0%, #0f1622 0%, #0a0f19 45%, #06090f 100%);
   }
-  .content { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 10px; }
+  .content { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
   .content::-webkit-scrollbar { width: 0; }
   .screen { display: none; }
   .screen.on { display: block; }
@@ -113,7 +113,7 @@
   .cmHot { margin-top: 10px; padding: 12px 13px; border-radius: 12px; background: rgba(232,192,138,.07); border: 1px solid rgba(232,192,138,.22); }
   .hotTag { font-size: 9.5px; letter-spacing: .12em; color: #1e160c; background: #e8c08a; border-radius: 999px; padding: 2px 7px; margin-right: 2px; }
 
-  .cmForm { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 8px; padding: 10px 16px; background: rgba(7,11,17,.94); border-top: 1px solid rgba(255,255,255,.07); backdrop-filter: blur(8px); }
+  .cmForm { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 8px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(7,11,17,.94); border-top: 1px solid rgba(255,255,255,.07); backdrop-filter: blur(8px); }
   .cmForm input { flex: 1; padding: 10px 13px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: #eaf0f8; font-size: 13px; font-family: inherit; }
   .cmForm input:focus { outline: none; border-color: rgba(232,192,138,.5); }
   .cmForm button { padding: 0 17px; border-radius: 999px; border: 0; background: #e8c08a; color: #1e160c; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; }
@@ -160,13 +160,7 @@
   .vMeta { margin-top: 8px; display: flex; align-items: center; gap: 10px; font-size: 11px; color: #6d8095; }
   .burn { margin-left: auto; background: transparent; border: 0; color: #b98a63; font-size: 11px; cursor: pointer; font-family: inherit; }
 
-  .tabbar { display: flex; border-top: 1px solid rgba(255,255,255,.08); background: rgba(8,12,18,.96); padding: 7px 0 calc(7px + env(safe-area-inset-bottom)); }
-  .tab { flex: 1; background: transparent; border: 0; color: #5d7186; font-family: inherit; font-size: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 3px 0; }
-  .tab i { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid currentColor; }
-  .tab.on { color: #e8c08a; }
-  .tab.on i { border-color: #e8c08a; background: rgba(232,192,138,.18); }
-
-  .toast { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); background: rgba(10,15,22,.96); color: #e7dccb; font-size: 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 8px 16px; z-index: 9; max-width: 300px; text-align: center; animation: rise .22s ease-out; }
+  .toast { position: absolute; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(10,15,22,.96); color: #e7dccb; font-size: 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 8px 16px; z-index: 9; max-width: 300px; text-align: center; animation: rise .22s ease-out; }
   @keyframes rise { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
   .orb { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #ffd9ab; box-shadow: 0 0 16px 6px rgba(255,205,150,.5); pointer-events: none; z-index: 5; }
   .burning { animation: burnAway .7s forwards; }
@@ -303,12 +297,6 @@
 
   </div>
 
-  <nav class="tabbar">
-    <button class="tab" data-t="home"><i></i><span>首页</span></button>
-    <button class="tab on" data-t="hole"><i></i><span>树洞</span></button>
-    <button class="tab" data-t="msg"><i></i><span>消息</span></button>
-    <button class="tab" data-t="me"><i></i><span>我的</span></button>
-  </nav>
 </div>
 
 <script>
@@ -383,11 +371,6 @@
   ['back', 'back2', 'back3', 'back4'].forEach(id => document.getElementById(id).addEventListener('click', () => show('feed')));
   document.getElementById('vaultBtn').addEventListener('click', openVault);
   document.getElementById('mineBtn').addEventListener('click', openMine);
-
-  [...document.querySelectorAll('.tab')].forEach(t => t.addEventListener('click', () => {
-    if (t.dataset.t === 'hole') { show('feed'); return; }
-    toast('这个 tab 在 app 里，演示里没做');
-  }));
 
   [...document.querySelectorAll('.asBtn')].forEach(b => b.addEventListener('click', () => {
     adStyle = b.dataset.s;
