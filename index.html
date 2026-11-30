@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#06090f">
+<title>癖好树洞</title>
+<!--
+  癖好树洞 · 单文件版
+
+  四个开关：
+  1) 接库：填 CFG.url / CFG.key（Supabase），不填则跑本机模式
+  2) 接登录态：在加载前设 window.__UID，或用 ?uid= 传参
+  3) 广告间距：搜 "i % 5 === 4"，改 5 就是每 5 条一条
+  4) 热评阈值：搜 ">= 15"
+
+  接入真壳时：删掉 <nav class="tabbar">，把 .content 的滚动和
+  safe-area 交给 app 容器；评论输入条改成 app 的固定底栏。
+-->
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #06090f; }
+  body {
+    font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #e8eef7; overscroll-behavior: none;
+  }
+  .app {
+    position: relative; width: 100%; height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: radial-gradient(120% 55% at 50% 0%, #0f1622 0%, #0a0f19 45%, #06090f 100%);
+  }
+  .content { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 10px; }
+  .content::-webkit-scrollbar { width: 0; }
+  .screen { display: none; }
+  .screen.on { display: block; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; }
+  .brand { font-family: "Noto Serif SC", Georgia, serif; font-size: 13px; letter-spacing: .22em; color: #cbb99f; }
+  .topRight { display: flex; align-items: center; gap: 11px; }
+  .writeBtn { background: #e8c08a; color: #1e160c; border: 0; border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; }
+  .mineBtn { position: relative; background: transparent; border: 0; color: #7f92a6; font-size: 12px; cursor: pointer; font-family: inherit; padding: 0; }
+  .mineBtn b { position: absolute; top: -7px; right: -11px; min-width: 15px; height: 15px; border-radius: 999px; background: #d9835a; color: #160f08; font-size: 9.5px; line-height: 15px; text-align: center; padding: 0 3px; font-weight: 500; }
+  .vaultBtn, .back { background: transparent; border: 0; color: #7f92a6; font-size: 12px; cursor: pointer; font-family: inherit; padding: 0; }
+  .vaultBtn b { color: #d0a06d; font-weight: 500; }
+  .vaultNum2 { font-size: 11px; color: #63768b; }
+  .who { font-size: 11px; color: #7f92a6; letter-spacing: .04em; }
+
+  .strip { position: relative; height: 130px; }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tree { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .glowEl { transform-origin: 195px 80px; }
+  .strip.lit .glowEl { animation: breathe .9s ease-out; }
+  @keyframes breathe { 0% { opacity: .5; } 40% { opacity: 1; transform: scale(1.08); } 100% { opacity: .5; transform: scale(1); } }
+  .holeBtn { position: absolute; left: 50%; top: 80px; width: 82px; height: 82px; transform: translate(-50%,-50%); background: transparent; border: 0; cursor: pointer; border-radius: 50%; }
+  .stripText { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; padding-top: 2px; }
+  .stripText h1 { margin: 0; font-family: "Noto Serif SC", Georgia, serif; font-size: 21px; font-weight: 500; letter-spacing: .3em; text-indent: .3em; color: #f5ead9; text-shadow: 0 1px 12px #050810; }
+  .stripText p { margin: 7px 0 0; font-size: 11px; letter-spacing: .08em; color: #9dafc1; text-shadow: 0 1px 10px #050810; }
+  .badge { position: absolute; top: 8px; right: 14px; font-size: 9.5px; letter-spacing: .18em; color: #c99a68; border: 1px solid rgba(201,154,104,.35); border-radius: 999px; padding: 3px 8px; }
+
+  .wall { padding: 12px 16px 0; }
+  .wallHead { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #71859a; letter-spacing: .16em; padding-bottom: 9px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .wallRight { display: flex; align-items: center; gap: 10px; letter-spacing: 0; }
+  .adSwitch { display: flex; gap: 4px; }
+  .asBtn { background: transparent; border: 1px solid rgba(255,255,255,.12); color: #5d7186; font-size: 9.5px; border-radius: 999px; padding: 2px 7px; cursor: pointer; font-family: inherit; }
+  .asBtn.on { color: #e8c08a; border-color: rgba(232,192,138,.45); }
+  .refresh { background: transparent; border: 0; color: #71859a; font-size: 11px; cursor: pointer; font-family: inherit; }
+
+  .card { position: relative; padding: 12px 13px; margin-top: 8px; border-radius: 13px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.065); border-left: 2px solid rgba(232,192,138,.3); cursor: pointer; }
+  .card p { margin: 0; font-family: "Noto Serif SC", Georgia, serif; font-size: 14px; line-height: 1.88; color: #dbe4ef; white-space: pre-wrap; word-break: break-word; }
+  .meta { margin-top: 8px; display: flex; gap: 7px; align-items: center; font-size: 11px; color: #5f7388; flex-wrap: wrap; }
+  .name { color: #8fa2b6; letter-spacing: .04em; }
+  .dot { width: 3px; height: 3px; border-radius: 50%; background: #a8815a; }
+  .same { background: transparent; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; cursor: pointer; color: #7d90a4; font-size: 10.5px; font-family: inherit; padding: 3px 9px; }
+  .same.on { color: #1e160c; background: #e8c08a; border-color: #e8c08a; font-weight: 500; }
+  .cmBtn { margin-left: auto; background: transparent; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; cursor: pointer; color: #7d90a4; font-size: 10.5px; font-family: inherit; padding: 3px 9px; }
+  .cmBtn.has { color: #d0a06d; border-color: rgba(232,192,138,.4); }
+  .recall { background: transparent; border: 1px solid rgba(232,192,138,.4); color: #d0a06d; font-size: 10px; border-radius: 999px; padding: 3px 9px; cursor: pointer; font-family: inherit; }
+
+  .nudge { margin-top: 8px; padding: 13px; border-radius: 13px; text-align: center; background: rgba(232,192,138,.06); border: 1px dashed rgba(232,192,138,.3); cursor: pointer; }
+  .nudge span { display: block; font-family: "Noto Serif SC", Georgia, serif; font-size: 13px; color: #d9c3a4; }
+  .nudge i { display: block; font-style: normal; font-size: 11px; color: #7f92a6; margin-top: 5px; }
+
+  .ad { position: relative; margin-top: 8px; padding: 11px 13px; border-radius: 13px; cursor: pointer; background: rgba(255,255,255,.022); border: 1px solid rgba(255,255,255,.055); }
+  .adTop { display: flex; align-items: center; gap: 7px; font-size: 10px; color: #55687d; margin-bottom: 6px; }
+  .adTag { font-size: 9px; letter-spacing: .1em; color: #4e6176; border: 1px solid rgba(255,255,255,.14); border-radius: 3px; padding: 1px 4px; }
+  .adBrand { color: #7f92a6; }
+  .ad p { margin: 0; font-family: "Noto Serif SC", Georgia, serif; font-size: 13.5px; line-height: 1.8; color: #b9c6d5; }
+  .adCta { display: inline-block; margin-top: 7px; font-size: 10.5px; color: #c9a273; }
+  .adCta::after { content: " →"; }
+  .adLine { display: flex; align-items: center; gap: 7px; margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.05); cursor: pointer; font-size: 11.5px; color: #8b9bad; }
+  .adLine .adTag { flex: none; }
+  .adLine .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .adLine .go { flex: none; color: #a8815a; font-size: 10.5px; }
+
+  .empty { padding: 22px 0; font-size: 12px; color: #56697d; text-align: center; }
+  .foot { text-align: center; font-size: 10.5px; color: #4a5c6f; padding: 16px 22px 4px; line-height: 1.7; }
+
+  .detailBody { padding: 4px 16px 0; }
+  .detailBody .card { cursor: default; background: rgba(232,192,138,.06); border-color: rgba(232,192,138,.18); border-left-color: rgba(232,192,138,.6); }
+  .detailBody .card p { font-size: 15px; }
+
+  .cmHead { margin: 0 16px; padding: 18px 0 10px; font-size: 11px; color: #71859a; letter-spacing: .14em; border-bottom: 1px solid rgba(255,255,255,.07); }
+  #cmList { padding: 0 16px 6px; }
+  .cm { padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+  .cm p { margin: 0; font-size: 13px; line-height: 1.8; color: #c9d5e2; word-break: break-word; }
+  .cmMeta { margin-top: 5px; display: flex; gap: 8px; align-items: center; font-size: 10.5px; color: #5b6e82; }
+  .cmMeta .name { font-size: 10.5px; }
+  .cmDel { margin-left: auto; background: transparent; border: 0; color: #5b6e82; font-size: 10.5px; cursor: pointer; font-family: inherit; }
+  .cmMine .name { color: #d0a06d; }
+  .top1 { background: transparent; border: 0; cursor: pointer; color: #5b6e82; font-size: 10.5px; font-family: inherit; padding: 0; margin-left: auto; }
+  .cmDel + .top1, .top1 + .cmDel { margin-left: 10px; }
+  .top1.on { color: #e8c08a; }
+  .cmHot { margin-top: 10px; padding: 12px 13px; border-radius: 12px; background: rgba(232,192,138,.07); border: 1px solid rgba(232,192,138,.22); }
+  .hotTag { font-size: 9.5px; letter-spacing: .12em; color: #1e160c; background: #e8c08a; border-radius: 999px; padding: 2px 7px; margin-right: 2px; }
+
+  .cmForm { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 8px; padding: 10px 16px; background: rgba(7,11,17,.94); border-top: 1px solid rgba(255,255,255,.07); backdrop-filter: blur(8px); }
+  .cmForm input { flex: 1; padding: 10px 13px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: #eaf0f8; font-size: 13px; font-family: inherit; }
+  .cmForm input:focus { outline: none; border-color: rgba(232,192,138,.5); }
+  .cmForm button { padding: 0 17px; border-radius: 999px; border: 0; background: #e8c08a; color: #1e160c; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; }
+
+  .mineLead { margin: 4px 16px 12px; font-size: 11.5px; line-height: 1.7; color: #71859a; }
+  #mineList { padding: 0 16px; }
+  .mineCard { position: relative; padding: 12px 13px; margin-bottom: 8px; border-radius: 13px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.065); cursor: pointer; }
+  .mineCard p { margin: 0; font-family: "Noto Serif SC", Georgia, serif; font-size: 13.5px; line-height: 1.8; color: #c9d5e2; }
+  .mineMeta { margin-top: 7px; font-size: 10.5px; color: #5b6e82; display: flex; gap: 8px; align-items: center; }
+  .newTag { color: #1e160c; background: #d9835a; border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 500; }
+
+  .doors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding: 6px 16px 0; }
+  .door { text-align: left; padding: 9px 10px; border-radius: 12px; cursor: pointer; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09); font-family: inherit; }
+  .door span { display: block; font-size: 12.5px; color: #dfe7f1; }
+  .door i { display: block; font-style: normal; font-size: 10px; color: #63768b; margin-top: 4px; line-height: 1.4; }
+  .door.on { border-color: rgba(232,192,138,.65); background: rgba(232,192,138,.14); }
+  .door.on span { color: #ffd9ab; }
+
+  .composer { padding: 14px 16px 0; }
+  textarea { width: 100%; min-height: 130px; resize: none; padding: 13px 14px; border-radius: 15px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); color: #eaf0f8; font-family: "Noto Serif SC", Georgia, serif; font-size: 15px; line-height: 1.85; }
+  textarea::placeholder { color: #5f7388; }
+  textarea:focus { outline: none; border-color: rgba(232,192,138,.45); background: rgba(255,255,255,.06); }
+  textarea.shake { animation: shake .4s; }
+  @keyframes shake { 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+
+  .row { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 12px; }
+  .seg { display: flex; background: rgba(255,255,255,.05); border-radius: 999px; padding: 3px; border: 1px solid rgba(255,255,255,.08); }
+  .segBtn { border: 0; background: transparent; color: #7f92a6; font-size: 11px; padding: 5px 12px; border-radius: 999px; cursor: pointer; font-family: inherit; }
+  .segBtn.on { background: #e8c08a; color: #1e160c; font-weight: 500; }
+  .count { font-size: 11px; color: #5f7388; font-variant-numeric: tabular-nums; }
+
+  .send { width: 100%; padding: 13px; border-radius: 14px; border: 0; cursor: pointer; background: #e8c08a; color: #1e160c; font-size: 14px; font-weight: 500; letter-spacing: .12em; font-family: inherit; }
+  .send:disabled { background: #5f5648; color: #2a251e; cursor: progress; }
+  .hint { min-height: 17px; font-size: 11px; color: #c98d6a; text-align: center; padding-top: 6px; }
+  .modeNote { margin: 2px 0 10px; font-size: 10.5px; color: #55687d; text-align: center; }
+
+  .lock { padding: 20px 18px 0; }
+  .lockLead { font-family: "Noto Serif SC", Georgia, serif; font-size: 14px; line-height: 1.95; color: #a9b8c9; margin: 8px 0 22px; }
+  .lock input { width: 100%; padding: 13px 15px; border-radius: 13px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.1); color: #eaf0f8; font-size: 15px; font-family: inherit; letter-spacing: .2em; margin-bottom: 12px; }
+  .lock input:focus { outline: none; border-color: rgba(232,192,138,.5); }
+  .vaultList { padding: 8px 16px 0; }
+  .vItem { padding: 13px 14px; margin-top: 9px; border-radius: 13px; background: rgba(232,192,138,.05); border: 1px solid rgba(232,192,138,.16); }
+  .vItem p { margin: 0; font-family: "Noto Serif SC", Georgia, serif; font-size: 14px; line-height: 1.9; color: #e6ddcf; white-space: pre-wrap; word-break: break-word; }
+  .vMeta { margin-top: 8px; display: flex; align-items: center; gap: 10px; font-size: 11px; color: #6d8095; }
+  .burn { margin-left: auto; background: transparent; border: 0; color: #b98a63; font-size: 11px; cursor: pointer; font-family: inherit; }
+
+  .tabbar { display: flex; border-top: 1px solid rgba(255,255,255,.08); background: rgba(8,12,18,.96); padding: 7px 0 calc(7px + env(safe-area-inset-bottom)); }
+  .tab { flex: 1; background: transparent; border: 0; color: #5d7186; font-family: inherit; font-size: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 3px 0; }
+  .tab i { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid currentColor; }
+  .tab.on { color: #e8c08a; }
+  .tab.on i { border-color: #e8c08a; background: rgba(232,192,138,.18); }
+
+  .toast { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); background: rgba(10,15,22,.96); color: #e7dccb; font-size: 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 8px 16px; z-index: 9; max-width: 300px; text-align: center; animation: rise .22s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  .orb { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #ffd9ab; box-shadow: 0 0 16px 6px rgba(255,205,150,.5); pointer-events: none; z-index: 5; }
+  .burning { animation: burnAway .7s forwards; }
+  @keyframes burnAway { to { opacity: 0; transform: translateY(-8px) scale(.96); filter: blur(3px); } }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <div class="content" id="content">
+
+    <section class="screen on" id="feed">
+      <div class="topbar">
+        <span class="brand">树洞</span>
+        <span class="topRight">
+          <button class="writeBtn" id="writeBtn">写一条</button>
+          <button class="mineBtn" id="mineBtn">我的<b id="unread" hidden>0</b></button>
+          <button class="vaultBtn" id="vaultBtn">柜 <b id="vaultNum">0</b></button>
+        </span>
+      </div>
+
+      <div class="strip">
+        <canvas id="fx"></canvas>
+        <svg viewBox="0 0 390 130" preserveAspectRatio="xMidYMax slice" class="tree" aria-hidden="true">
+          <defs>
+            <radialGradient id="g1" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="#ffd6a3" stop-opacity=".45"/>
+              <stop offset="1" stop-color="#ffb867" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <g fill="none" stroke="#080d14" stroke-linecap="round">
+            <path d="M40 130 C 50 84 30 60 14 38" stroke-width="11"/>
+            <path d="M350 130 C 340 84 360 60 376 38" stroke-width="11"/>
+            <path d="M112 130 C 122 96 108 74 92 56" stroke-width="6" opacity=".7"/>
+            <path d="M278 130 C 268 96 282 74 298 56" stroke-width="6" opacity=".7"/>
+          </g>
+          <path d="M154 130 C 160 96 158 74 173 54 C 182 36 208 36 217 54 C 232 74 230 96 236 130 Z" fill="#080d14"/>
+          <ellipse class="glowEl" cx="195" cy="80" rx="66" ry="54" fill="url(#g1)"/>
+          <ellipse cx="195" cy="80" rx="29" ry="30" fill="#02050a"/>
+          <ellipse cx="195" cy="80" rx="29" ry="30" fill="none" stroke="#e0ad74" stroke-opacity=".28"/>
+        </svg>
+        <button class="holeBtn" id="holeBtn" aria-label="随机听一条"></button>
+        <div class="stripText">
+          <h1>癖好树洞</h1>
+          <p>你不好意思承认的那个</p>
+        </div>
+        <div class="badge" id="badge">深夜场</div>
+      </div>
+
+      <div class="wall">
+        <div class="wallHead">
+          <span>别人迷的</span>
+          <span class="wallRight">
+            <span class="adSwitch">
+              <button class="asBtn on" data-s="native">秘密体</button>
+              <button class="asBtn" data-s="link">文字链</button>
+            </span>
+            <button class="refresh" id="refresh">刷新</button>
+          </span>
+        </div>
+        <div id="list"></div>
+      </div>
+      <div class="foot">用你现在的身份进来，别人只看得到笔名</div>
+    </section>
+
+    <section class="screen" id="write">
+      <div class="topbar">
+        <button class="back" id="back">返回</button>
+        <span class="brand">说一个</span>
+        <span class="who" id="who">匿名</span>
+      </div>
+      <div class="doors" id="doors">
+        <button class="door" data-tag="身体"><span>身体</span><i>脚、腿、后颈</i></button>
+        <button class="door" data-tag="穿着"><span>穿着</span><i>丝袜、内衣</i></button>
+        <button class="door" data-tag="场景"><span>场景</span><i>车里、电梯</i></button>
+        <button class="door" data-tag="玩法"><span>玩法</span><i>绑、夹、玩具</i></button>
+        <button class="door" data-tag="角色"><span>角色</span><i>姐姐、学妹</i></button>
+        <button class="door" data-tag="收藏"><span>收藏</span><i>存了什么</i></button>
+      </div>
+      <div class="composer">
+        <textarea id="ta" maxlength="200" placeholder="我的癖好是……"></textarea>
+        <div class="row">
+          <div class="seg" id="seg">
+            <button class="segBtn on" data-mode="private">私密</button>
+            <button class="segBtn" data-mode="public">投到墙上</button>
+          </div>
+          <span class="count" id="count">0/200</span>
+        </div>
+        <button class="send" id="send">放进洞里</button>
+        <div class="hint" id="hint"></div>
+        <p class="modeNote" id="modeNote">私密：加密存进柜子，别人看不到</p>
+      </div>
+    </section>
+
+    <section class="screen" id="detail">
+      <div class="topbar">
+        <button class="back" id="back3">返回</button>
+        <span class="brand">这一条</span>
+        <span class="who"></span>
+      </div>
+      <div id="detailBody" class="detailBody"></div>
+      <div class="cmHead"><span id="cmCount">0 条回应</span></div>
+      <div id="cmList"></div>
+      <div class="cmForm">
+        <input id="cmInput" maxlength="100" placeholder="说一句，或者认个同好…">
+        <button id="cmSend">发</button>
+      </div>
+    </section>
+
+    <section class="screen" id="mine">
+      <div class="topbar">
+        <button class="back" id="back4">返回</button>
+        <span class="brand">我的</span>
+        <span class="who"></span>
+      </div>
+      <p class="mineLead">你投到墙上的。有人回应会在这里亮起来。</p>
+      <div id="mineList"></div>
+    </section>
+
+    <section class="screen" id="vault">
+      <div class="topbar">
+        <button class="back" id="back2">返回</button>
+        <span class="brand">私密柜</span>
+        <span class="vaultNum2" id="vaultNum2"></span>
+      </div>
+      <div class="lock" id="lock">
+        <p class="lockLead">这些只有你能打开。<br>口令不上传，忘了就真的打不开了。</p>
+        <input id="pass" type="password" placeholder="设一个口令，或输入原来的" autocomplete="off">
+        <button class="send" id="unlock">开柜</button>
+        <p class="hint" id="lockHint"></p>
+      </div>
+      <div id="vaultList" class="vaultList" hidden></div>
+    </section>
+
+  </div>
+
+  <nav class="tabbar">
+    <button class="tab" data-t="home"><i></i><span>首页</span></button>
+    <button class="tab on" data-t="hole"><i></i><span>树洞</span></button>
+    <button class="tab" data-t="msg"><i></i><span>消息</span></button>
+    <button class="tab" data-t="me"><i></i><span>我的</span></button>
+  </nav>
+</div>
+
+<script>
+(function () {
+  /* ===== 1) 接库 ===== */
+  const CFG = { url: '', key: '' };
+  const LIVE = !!(CFG.url && CFG.key);
+  const T = CFG.url.replace(/\/$/, '') + '/rest/v1/secrets';
+  const TC = CFG.url.replace(/\/$/, '') + '/rest/v1/comments';
+
+  /* ===== 2) 接登录态 ===== */
+  const QS = new URLSearchParams(location.search);
+  const UID = (window.__UID || QS.get('uid') || '');
+  const K = 'kink_hole_v6' + (UID ? '_' + UID : '');
+
+  const app = document.getElementById('app');
+  const content = document.getElementById('content');
+  const strip = document.querySelector('.strip');
+  const holeBtn = document.getElementById('holeBtn');
+  const ta = document.getElementById('ta');
+  const send = document.getElementById('send');
+  const list = document.getElementById('list');
+  const hint = document.getElementById('hint');
+  const doors = document.getElementById('doors');
+  const seg = document.getElementById('seg');
+  const count = document.getElementById('count');
+  const modeNote = document.getElementById('modeNote');
+  const unreadEl = document.getElementById('unread');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const PH = {
+    '身体': '哪个部位，哪一次最上头…',
+    '穿着': '哪件衣服，什么时候开始的…',
+    '场景': '在哪儿，有没有被看到…',
+    '玩法': '怎么弄的，什么感觉…',
+    '角色': '什么人，为什么是她…',
+    '收藏': '存了什么，怎么存的…'
+  };
+  const PRE = ['三楼', '夜班', '后排', '角落', '顶楼', '隔断'];
+  const CM_NAMES = ['三楼 21', '夜班 5', '后排 88', '角落 40', '顶楼 2', '隔断 13', '夜班 61', '后排 7'];
+
+  let tag = null, mode = 'private', busy = false, curId = null, adStyle = 'native', adIdx = 0;
+
+  const st = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  let name = st.get(K + '_name', '');
+  if (!name) { name = PRE[Math.floor(Math.random() * PRE.length)] + ' ' + (Math.floor(Math.random() * 89) + 10); st.set(K + '_name', name); }
+  document.getElementById('who').textContent = name;
+
+  const hh = new Date().getHours();
+  document.getElementById('badge').textContent = (hh >= 22 || hh < 2) ? '深夜场' : '白天场';
+
+  function show(id) {
+    ['feed', 'write', 'vault', 'detail', 'mine'].forEach(s => document.getElementById(s).classList.toggle('on', s === id));
+    content.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  }
+  document.getElementById('writeBtn').addEventListener('click', () => { show('write'); setTimeout(() => ta.focus(), 150); });
+  ['back', 'back2', 'back3', 'back4'].forEach(id => document.getElementById(id).addEventListener('click', () => show('feed')));
+  document.getElementById('vaultBtn').addEventListener('click', openVault);
+  document.getElementById('mineBtn').addEventListener('click', openMine);
+
+  [...document.querySelectorAll('.tab')].forEach(t => t.addEventListener('click', () => {
+    if (t.dataset.t === 'hole') { show('feed'); return; }
+    toast('这个 tab 在 app 里，演示里没做');
+  }));
+
+  [...document.querySelectorAll('.asBtn')].forEach(b => b.addEventListener('click', () => {
+    adStyle = b.dataset.s;
+    [...document.querySelectorAll('.asBtn')].forEach(x => x.classList.toggle('on', x === b));
+    render();
+  }));
+
+  [...doors.children].forEach(d => d.addEventListener('click', () => {
+    tag = tag === d.dataset.tag ? null : d.dataset.tag;
+    [...doors.children].forEach(x => x.classList.toggle('on', x === d && !!tag));
+    ta.placeholder = tag ? PH[tag] : '我的癖好是……';
+    ta.focus();
+  }));
+
+  [...seg.children].forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.mode;
+    [...seg.children].forEach(x => x.classList.toggle('on', x === b));
+    send.textContent = mode === 'private' ? '放进洞里' : '投到墙上';
+    modeNote.textContent = mode === 'private' ? '私密：加密存进柜子，别人看不到' : '公开：会出现在首页，10 分钟内能收回';
+  }));
+
+  ta.addEventListener('input', () => count.textContent = ta.value.length + '/200');
+
+  function toast(m) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = m;
+    app.appendChild(t); setTimeout(() => t.remove(), 2400);
+  }
+
+  /* ===== 加密（PBKDF2 + AES-GCM，密钥不出设备） ===== */
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  let salt = st.get(K + '_salt', '');
+  if (!salt) { salt = b64(crypto.getRandomValues(new Uint8Array(16))); st.set(K + '_salt', salt); }
+  let vKey = null;
+
+  async function derive(p) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(p), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(salt), iterations: 120000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function seal(t) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, vKey, enc.encode(t));
+    return { iv: b64(iv), ct: b64(ct) };
+  }
+  async function openE(e) { return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(e.iv) }, vKey, unb64(e.ct))); }
+
+  function vaultNum() {
+    const n = st.get(K + '_vault', []).length;
+    document.getElementById('vaultNum').textContent = n;
+    document.getElementById('vaultNum2').textContent = n ? n + ' 条' : '';
+  }
+  vaultNum();
+
+  async function openVault() {
+    show('vault');
+    if (vKey) { document.getElementById('lock').hidden = true; renderVault(); }
+    else { document.getElementById('lock').hidden = false; setTimeout(() => document.getElementById('pass').focus(), 200); }
+  }
+  document.getElementById('unlock').addEventListener('click', unlock);
+  document.getElementById('pass').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
+
+  async function unlock() {
+    const p = document.getElementById('pass').value.trim();
+    const lh = document.getElementById('lockHint');
+    if (p.length < 4) { lh.textContent = '至少 4 位。'; return; }
+    lh.textContent = '正在开…';
+    vKey = await derive(p);
+    const vs = st.get(K + '_vault', []);
+    if (vs.length) { try { await openE(vs[0]); } catch (e) { lh.textContent = '口令不对。'; vKey = null; return; } }
+    lh.textContent = '';
+    document.getElementById('lock').hidden = true;
+    renderVault();
+  }
+
+  async function renderVault() {
+    const box = document.getElementById('vaultList');
+    box.hidden = false; box.innerHTML = '';
+    const vs = st.get(K + '_vault', []);
+    vaultNum();
+    if (!vs.length) { box.innerHTML = '<div class="empty">柜子还空着。回去写一条，选「私密」。</div>'; return; }
+    for (const e of vs) {
+      let text = '';
+      try { text = await openE(e); } catch (err) { text = '（这条解不开）'; }
+      const d = document.createElement('div');
+      d.className = 'vItem';
+      d.innerHTML = '<p>' + esc(text) + '</p><div class="vMeta"><span>' + e.d + '</span>' + (e.tag ? '<span>·</span><span>' + esc(e.tag) + '</span>' : '') + '<button class="burn">焚毁</button></div>';
+      d.querySelector('.burn').addEventListener('click', () => burn(e.id, d));
+      box.appendChild(d);
+    }
+  }
+
+  function burn(id, el) {
+    el.classList.add('burning');
+    const vs = st.get(K + '_vault', []).filter(x => x.id !== id);
+    st.set(K + '_vault', vs);
+    setTimeout(() => { el.remove(); vaultNum(); if (!vs.length) renderVault(); }, 700);
+    toast('烧掉了，找不回来了');
+  }
+
+  /* ===== 广告素材（换成真实直客文案） ===== */
+  const ADS = [
+    { brand: '情趣用品店', text: '第一次买玩具，从最便宜的那款开始就够了。贵的等你知道自己要什么再说。', cta: '看看入门款', line: '第一次买玩具，先买便宜的那款' },
+    { brand: '男科体检', text: '三十岁前掉的那些，大多能长回来。前提是你别拖到四十。', cta: '测一下', line: '三十岁前掉的头发，还能长回来' },
+    { brand: '成人内容平台', text: '会员能看完整版，也能按癖好筛。不用再在搜索框里碰运气。', cta: '去逛', line: '按癖好筛片，别在搜索框里碰运气' },
+    { brand: '交友 App', text: '填癖好会被优先推给同好。填得越具体，匹配越准。', cta: '填一下', line: '填了癖好，匹配会准很多' },
+    { brand: '植发机构', text: '别等发际线退到头顶才来问。看一眼照片就知道要多少单位。', cta: '发张照片', line: '发张照片就知道要多少单位' }
+  ];
+
+  function adEl() {
+    const a = ADS[adIdx++ % ADS.length];
+    if (adStyle === 'link') {
+      const d = document.createElement('div');
+      d.className = 'adLine';
+      d.innerHTML = '<span class="adTag">广告</span><span class="t">' + esc(a.line) + '</span><span class="go">' + esc(a.cta) + '</span>';
+      d.addEventListener('click', () => toast('打开：' + a.brand));
+      return d;
+    }
+    const d = document.createElement('div');
+    d.className = 'ad';
+    d.innerHTML = '<div class="adTop"><span class="adTag">广告</span><span class="adBrand">' + esc(a.brand) + '</span></div>' +
+      '<p>' + esc(a.text) + '</p><span class="adCta">' + esc(a.cta) + '</span>';
+    d.addEventListener('click', () => toast('打开：' + a.brand));
+    return d;
+  }
+
+  /* ===== 种子（上线前替换成自己写的 30 条） ===== */
+  const H = 3600000, now = Date.now();
+  const seed = [
+    { id: 's1', body: '每次她穿丝袜，我那一天基本就废了。不敢说，怕显得很肤浅。', tag: '穿着', name: '夜班 37', likes: 128, created_at: new Date(now - 32 * 60000).toISOString() },
+    { id: 's2', body: '电梯里遇到她，头发刚洗过。那股味道我记了一个月，到现在还记得。', tag: '场景', name: '三楼 12', likes: 91, created_at: new Date(now - 3 * H).toISOString() },
+    { id: 's3', body: '我的癖好是脚。夏天是最难熬的季节，也是最好的季节。', tag: '身体', name: '角落 66', likes: 214, created_at: new Date(now - 8 * H).toISOString() },
+    { id: 's4', body: '合租的室友晾内衣，路过就要看一眼，看了两年没敢说。', tag: '收藏', name: '隔断 21', likes: 76, created_at: new Date(now - 15 * H).toISOString() },
+    { id: 's5', body: '被绑起来的时候最放松。这个说出去没人信，都说我 m。', tag: '玩法', name: '顶楼 8', likes: 103, created_at: new Date(now - 24 * H).toISOString() },
+    { id: 's6', body: '喜欢看人吃东西，尤其是咬的那一下。能盯着看一下午。', tag: '身体', name: '后排 44', likes: 58, created_at: new Date(now - 33 * H).toISOString() },
+    { id: 's7', body: '在办公室戴过一整天玩具，开周会的时候差点没忍住。', tag: '场景', name: '夜班 53', likes: 187, created_at: new Date(now - 46 * H).toISOString() },
+    { id: 's8', body: '只喜欢比我大的。三十往上，说话有底气的那种，一开口我就软了。', tag: '角色', name: '三楼 79', likes: 122, created_at: new Date(now - 61 * H).toISOString() },
+    { id: 's9', body: '手机里存了四百多张别人的脚，分过文件夹。从没给人看过。', tag: '收藏', name: '隔断 3', likes: 165, created_at: new Date(now - 78 * H).toISOString() },
+    { id: 's10', body: '车里，副驾，等红灯。这辈子的第一次。', tag: '场景', name: '角落 90', likes: 94, created_at: new Date(now - 92 * H).toISOString() },
+    { id: 's11', body: '只对声音有反应。语音比照片管用十倍，听着就能解决。', tag: '身体', name: '顶楼 40', likes: 133, created_at: new Date(now - 100 * H).toISOString() },
+    { id: 's12', body: '喜欢看人换衣服，不是脱，是换。那个过程比结果好看。', tag: '穿着', name: '夜班 2', likes: 88, created_at: new Date(now - 110 * H).toISOString() },
+    { id: 's13', body: '被人从后面抱住的时候最没抵抗力，尤其是突然的。', tag: '身体', name: '角落 8', likes: 119, created_at: new Date(now - 120 * H).toISOString() },
+    { id: 's14', body: '偷偷看室友打游戏的背影能看半小时。他自己不知道。', tag: '角色', name: '隔断 50', likes: 64, created_at: new Date(now - 132 * H).toISOString() },
+    { id: 's15', body: '喜欢被夸。做的时候说一句“真厉害”，我能记一个星期。', tag: '玩法', name: '后排 29', likes: 147, created_at: new Date(now - 145 * H).toISOString() }
+  ];
+
+  const seedCm = {
+    s1: [
+      { id: 'c1', name: '顶楼 31', body: '不肤浅，这个真的控制不了。', likes: 24, created_at: new Date(now - 20 * 60000).toISOString() },
+      { id: 'c2', name: '隔断 7', body: '同款。她换季节我都能提前知道。', likes: 11, created_at: new Date(now - 14 * 60000).toISOString() },
+      { id: 'c3', name: '角落 12', body: '还有一个是穿丝袜配运动鞋，杀伤力最大。', likes: 17, created_at: new Date(now - 6 * 60000).toISOString() }
+    ],
+    s2: [{ id: 'c4', name: '后排 5', body: '洗发水味道真的会记很久，我也是。', likes: 6, created_at: new Date(now - 2 * H).toISOString() }],
+    s3: [
+      { id: 'c5', name: '夜班 88', body: '夏天穿凉鞋，一天能看八百次。', likes: 31, created_at: new Date(now - 7 * H).toISOString() },
+      { id: 'c6', name: '三楼 40', body: '冬天就难熬了，全是靴子。', likes: 9, created_at: new Date(now - 6 * H).toISOString() },
+      { id: 'c7', name: '隔断 2', body: '楼主有没有存图的习惯', likes: 4, created_at: new Date(now - 5 * H).toISOString() },
+      { id: 'c8', name: '角落 66', body: '存，分了七个文件夹。', likes: 14, created_at: new Date(now - 4 * H).toISOString() }
+    ],
+    s4: [
+      { id: 'c9', name: '顶楼 9', body: '两年都没说，你是真能忍。', likes: 12, created_at: new Date(now - 12 * H).toISOString() },
+      { id: 'c10', name: '夜班 3', body: '合租就是这样，避不开。', likes: 5, created_at: new Date(now - 9 * H).toISOString() }
+    ],
+    s5: [
+      { id: 'c11', name: '后排 71', body: '被绑住的时候确实不用做决定，轻松。', likes: 19, created_at: new Date(now - 20 * H).toISOString() },
+      { id: 'c12', name: '三楼 6', body: '第一次被绑有点慌，第二次就上瘾了。', likes: 8, created_at: new Date(now - 18 * H).toISOString() }
+    ],
+    s7: [
+      { id: 'c13', name: '角落 28', body: '开会那段最刺激，坐着不动最难受。', likes: 22, created_at: new Date(now - 40 * H).toISOString() },
+      { id: 'c14', name: '隔断 44', body: '试过通勤，地铁早高峰是地狱。', likes: 15, created_at: new Date(now - 38 * H).toISOString() },
+      { id: 'c15', name: '顶楼 2', body: '会不会被听见', likes: 3, created_at: new Date(now - 30 * H).toISOString() }
+    ],
+    s8: [{ id: 'c16', name: '夜班 61', body: '三十往上一开口就有底气，是真的。', likes: 7, created_at: new Date(now - 55 * H).toISOString() }],
+    s9: [
+      { id: 'c17', name: '角落 5', body: '七个文件夹那个笑死，分类强迫症。', likes: 26, created_at: new Date(now - 70 * H).toISOString() },
+      { id: 'c18', name: '后排 13', body: '四百张不算多，我一千二。', likes: 33, created_at: new Date(now - 66 * H).toISOString() }
+    ],
+    s15: [{ id: 'c19', name: '夜班 9', body: '这个真的有用，说一句能顶半天。', likes: 18, created_at: new Date(now - 140 * H).toISOString() }]
+  };
+
+  let items = [], poller = null;
+  let cms = st.get(K + '_cms', null);
+  if (!cms) { cms = JSON.parse(JSON.stringify(seedCm)); st.set(K + '_cms', cms); }
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  function when(ts) {
+    const m = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
+    if (m < 1) return '刚刚';
+    if (m < 60) return m + ' 分钟前';
+    if (m < 1440) return Math.floor(m / 60) + ' 小时前';
+    return Math.floor(m / 1440) + ' 天前';
+  }
+  const liked = new Set(st.get(K + '_liked', []));
+  const cmLiked = new Set(st.get(K + '_cmliked', []));
+  const cmCount = id => (cms[id] || []).length;
+  const myIds = () => st.get(K + '_mine', []).map(m => m.id);
+
+  function unreadCount() {
+    const seen = st.get(K + '_seen', {});
+    return myIds().reduce((s, id) => s + Math.max(0, cmCount(id) - (seen[id] || 0)), 0);
+  }
+  function paintUnread() {
+    const n = unreadCount();
+    unreadEl.hidden = !n;
+    unreadEl.textContent = n > 9 ? '9+' : n;
+  }
+  function markSeen(id) {
+    const seen = st.get(K + '_seen', {});
+    seen[id] = cmCount(id);
+    st.set(K + '_seen', seen);
+    paintUnread();
+  }
+
+  function nudgeEl() {
+    const d = document.createElement('div');
+    d.className = 'nudge';
+    d.innerHTML = '<span>你迷什么</span><i>一句就够，越具体越好</i>';
+    d.addEventListener('click', () => { show('write'); setTimeout(() => ta.focus(), 150); });
+    return d;
+  }
+
+  function render(anim) {
+    list.innerHTML = '';
+    if (!items.length) { list.innerHTML = '<div class="empty">墙上还空着。</div>'; return; }
+    adIdx = 0;
+    items.forEach((it, i) => {
+      const c = document.createElement('div');
+      c.className = 'card';
+      c.dataset.id = it.id;
+      const n = cmCount(it.id);
+      c.innerHTML = '<p>' + esc(it.body) + '</p><div class="meta"><span class="name">' + esc(it.name || '匿名') + '</span>' +
+        (it.tag ? '<span class="dot"></span><span>' + esc(it.tag) + '</span>' : '') +
+        '<span class="dot"></span><span>' + when(it.created_at) + '</span>' +
+        '<button class="same' + (liked.has(it.id) ? ' on' : '') + '">同好 <span>' + (it.likes || 0) + '</span></button>' +
+        '<button class="cmBtn' + (n ? ' has' : '') + '">' + (n ? '回应 ' + n : '回应') + '</button></div>';
+      c.querySelector('.same').addEventListener('click', e => { e.stopPropagation(); like(it, e.currentTarget); });
+      c.addEventListener('click', () => openDetail(it.id));
+      list.appendChild(c);
+
+      if (i === 1) list.appendChild(nudgeEl());
+      if (i > 1 && i % 5 === 4) list.appendChild(adEl());
+    });
+    tickRecall();
+    paintUnread();
+    if (anim && !reduce) {
+      const f = list.firstElementChild;
+      if (f) f.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'ease-out' });
+    }
+  }
+
+  function tickRecall() {
+    const mine = st.get(K + '_mine', []);
+    list.querySelectorAll('.card').forEach(c => {
+      const rec = mine.find(m => m.id === c.dataset.id);
+      const old = c.querySelector('.recall');
+      if (!rec) { if (old) old.remove(); return; }
+      const left = 600 - Math.floor((Date.now() - rec.t) / 1000);
+      if (left <= 0) { if (old) old.remove(); return; }
+      if (old) { old.textContent = '撤回 ' + left + 's'; return; }
+      const b = document.createElement('button');
+      b.className = 'recall'; b.textContent = '撤回 ' + left + 's';
+      b.addEventListener('click', e => { e.stopPropagation(); recall(c.dataset.id); });
+      c.querySelector('.meta').appendChild(b);
+    });
+  }
+  setInterval(tickRecall, 1000);
+
+  function recall(id) {
+    items = items.filter(x => x.id !== id);
+    st.set(K + '_mine', st.get(K + '_mine', []).filter(m => m.id !== id));
+    st.set(K + '_own', st.get(K + '_own', []).filter(x => x.id !== id));
+    render(); toast('收回来了');
+    if (LIVE) fetch(T + '?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key } }).catch(() => {});
+  }
+
+  async function like(it, btn) {
+    if (liked.has(it.id)) return;
+    liked.add(it.id); st.set(K + '_liked', [...liked]);
+    it.likes = (it.likes || 0) + 1;
+    btn.classList.add('on'); btn.querySelector('span').textContent = it.likes;
+    if (LIVE) fetch(CFG.url.replace(/\/$/, '') + '/rest/v1/rpc/like_secret', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: it.id }) }).catch(() => {});
+  }
+
+  function openDetail(id) {
+    const it = items.find(x => x.id === id);
+    if (!it) return;
+    curId = id;
+    const n = cmCount(id);
+    document.getElementById('detailBody').innerHTML =
+      '<div class="card"><p>' + esc(it.body) + '</p><div class="meta"><span class="name">' + esc(it.name || '匿名') + '</span>' +
+      (it.tag ? '<span class="dot"></span><span>' + esc(it.tag) + '</span>' : '') +
+      '<span class="dot"></span><span>' + when(it.created_at) + '</span>' +
+      '<button class="same' + (liked.has(id) ? ' on' : '') + '">同好 <span>' + (it.likes || 0) + '</span></button></div></div>';
+    document.getElementById('detailBody').querySelector('.same').addEventListener('click', e => like(it, e.currentTarget));
+    document.getElementById('cmCount').textContent = n ? n + ' 条回应' : '还没有回应';
+    renderCm(id);
+    markSeen(id);
+    show('detail');
+  }
+
+  function cmEl(c, id) {
+    const d = document.createElement('div');
+    d.className = 'cm' + (c.mine ? ' cmMine' : '');
+    d.innerHTML = '<p>' + esc(c.body) + '</p><div class="cmMeta"><span class="name">' + esc(c.name) + '</span><span>' + when(c.created_at) + '</span>' +
+      (c.mine ? '<button class="cmDel">删掉</button>' : '') +
+      '<button class="top1' + (cmLiked.has(c.id) ? ' on' : '') + '">顶 <span>' + (c.likes || 0) + '</span></button></div>';
+    d.querySelector('.top1').addEventListener('click', e => topCm(id, c, e.currentTarget));
+    if (c.mine) d.querySelector('.cmDel').addEventListener('click', () => delCm(id, c.id));
+    return d;
+  }
+
+  function renderCm(id) {
+    const box = document.getElementById('cmList');
+    box.innerHTML = '';
+    const arr = cms[id] || [];
+    if (!arr.length) { box.innerHTML = '<div class="empty">你是第一个。说点什么，别让它空着。</div>'; return; }
+    const best = arr.slice().sort((a, b) => (b.likes || 0) - (a.likes || 0))[0];
+    const pin = best && (best.likes || 0) >= 15 ? best : null;
+    if (pin) {
+      const w = document.createElement('div');
+      w.className = 'cmHot';
+      const inner = cmEl(pin, id);
+      inner.classList.remove('cm');
+      const tagEl = document.createElement('span');
+      tagEl.className = 'hotTag'; tagEl.textContent = '热评';
+      const meta = inner.querySelector('.cmMeta');
+      meta.insertBefore(tagEl, meta.firstChild);
+      while (inner.firstChild) w.appendChild(inner.firstChild);
+      box.appendChild(w);
+    }
+    arr.filter(c => c !== pin).forEach(c => box.appendChild(cmEl(c, id)));
+  }
+
+  function topCm(id, c, btn) {
+    if (cmLiked.has(c.id)) return;
+    cmLiked.add(c.id); st.set(K + '_cmliked', [...cmLiked]);
+    c.likes = (c.likes || 0) + 1;
+    renderCm(id);
+    if (LIVE) fetch(CFG.url.replace(/\/$/, '') + '/rest/v1/rpc/top_comment', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: c.id }) }).catch(() => {});
+  }
+
+  function addCm() {
+    const inp = document.getElementById('cmInput');
+    const v = inp.value.trim();
+    if (!v || !curId) return;
+    const c = { id: 'c' + Date.now(), name, body: v, likes: 0, created_at: new Date().toISOString(), mine: true };
+    cms[curId] = [...(cms[curId] || []), c];
+    st.set(K + '_cms', cms);
+    inp.value = '';
+    renderCm(curId);
+    document.getElementById('cmCount').textContent = cmCount(curId) + ' 条回应';
+    render();
+    toast('说出去了');
+    if (LIVE) fetch(TC, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ secret_id: curId, body: v, name }) }).catch(() => {});
+  }
+  document.getElementById('cmSend').addEventListener('click', addCm);
+  document.getElementById('cmInput').addEventListener('keydown', e => { if (e.key === 'Enter') addCm(); });
+
+  function delCm(id, cid) {
+    cms[id] = (cms[id] || []).filter(c => c.id !== cid);
+    st.set(K + '_cms', cms);
+    renderCm(id);
+    document.getElementById('cmCount').textContent = cmCount(id) ? cmCount(id) + ' 条回应' : '还没有回应';
+    render();
+  }
+
+  function openMine() {
+    const seen = st.get(K + '_seen', {});
+    const box = document.getElementById('mineList');
+    box.innerHTML = '';
+    const mineItems = myIds().map(id => items.find(x => x.id === id)).filter(Boolean);
+    if (!mineItems.length) {
+      box.innerHTML = '<div class="empty">你还没往墙上投过东西。写一条，选「投到墙上」。</div>';
+    } else {
+      mineItems.forEach(it => {
+        const n = cmCount(it.id);
+        const fresh = Math.max(0, n - (seen[it.id] || 0));
+        const d = document.createElement('div');
+        d.className = 'mineCard';
+        d.innerHTML = '<p>' + esc(it.body) + '</p><div class="mineMeta">' +
+          (fresh ? '<span class="newTag">' + fresh + ' 条新回应</span>' : '<span>' + (n ? n + ' 条回应' : '还没有人回应') + '</span>') +
+          '<span>' + when(it.created_at) + '</span></div>';
+        d.addEventListener('click', () => openDetail(it.id));
+        box.appendChild(d);
+      });
+    }
+    show('mine');
+    paintUnread();
+  }
+
+  async function load(spin) {
+    if (!LIVE) { items = [...st.get(K + '_own', []), ...seed]; render(); return; }
+    if (spin) list.innerHTML = '<div class="empty">听着…</div>';
+    try {
+      const r = await fetch(T + '?select=id,body,tag,name,likes,created_at&order=created_at.desc&limit=50', { headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key } });
+      if (!r.ok) throw 0;
+      items = await r.json(); render();
+    } catch (e) { list.innerHTML = '<div class="empty">墙那边没回应。</div>'; }
+  }
+  document.getElementById('refresh').addEventListener('click', () => { load(true); toast('重新听了一下'); });
+
+  function pulse() { strip.classList.add('lit'); setTimeout(() => strip.classList.remove('lit'), 900); }
+  function fly() {
+    if (reduce) { pulse(); return; }
+    const s = app.getBoundingClientRect(), b = send.getBoundingClientRect(), hb = holeBtn.getBoundingClientRect();
+    const x0 = b.left + b.width / 2 - s.left, y0 = b.top + b.height / 2 - s.top;
+    const x1 = hb.left + hb.width / 2 - s.left, y1 = hb.top + hb.height / 2 - s.top;
+    const mx = (x0 + x1) / 2 + 55, my = Math.min(y0, y1) - 50;
+    const o = document.createElement('div');
+    o.className = 'orb'; o.style.left = x0 + 'px'; o.style.top = y0 + 'px';
+    app.appendChild(o);
+    const a = o.animate([
+      { transform: 'translate(-50%,-50%) scale(.5)', opacity: 0 },
+      { transform: `translate(calc(-50% + ${mx - x0}px), calc(-50% + ${my - y0}px)) scale(1.2)`, opacity: 1, offset: .55 },
+      { transform: `translate(calc(-50% + ${x1 - x0}px), calc(-50% + ${y1 - y0}px)) scale(.3)`, opacity: .8 }
+    ], { duration: 820, easing: 'cubic-bezier(.4,.05,.4,1)' });
+    a.onfinish = () => { o.remove(); pulse(); };
+  }
+
+  send.addEventListener('click', async () => {
+    const body = ta.value.trim();
+    if (!body) { hint.textContent = '还没写呢。'; ta.classList.remove('shake'); void ta.offsetWidth; ta.classList.add('shake'); ta.focus(); return; }
+    if (busy) return;
+
+    if (mode === 'private') {
+      if (!vKey) { hint.textContent = '先设一个私密柜口令，设好再回来点一次。'; openVault(); return; }
+      busy = true; send.disabled = true;
+      try {
+        const sealed = await seal(body);
+        const vs = st.get(K + '_vault', []);
+        vs.unshift({ id: 'v' + Date.now(), iv: sealed.iv, ct: sealed.ct, tag, d: new Date().toLocaleDateString('zh-CN') });
+        st.set(K + '_vault', vs); vaultNum();
+        fly(); ta.value = ''; count.textContent = '0/200';
+        show('feed'); toast('放进去了，只有你知道');
+      } catch (e) { hint.textContent = '加密没成功，再试一次。'; }
+      busy = false; send.disabled = false;
+      return;
+    }
+
+    busy = true; send.disabled = true;
+    const draft = { id: 'tmp' + Date.now(), body, tag, name, likes: 0, created_at: new Date().toISOString() };
+    items.unshift(draft); render(true); fly();
+    const sTag = tag;
+    ta.value = ''; count.textContent = '0/200';
+    st.set(K + '_mine', [...st.get(K + '_mine', []), { id: draft.id, t: Date.now() }]);
+    show('feed'); toast('投出去了，10 分钟内还能收回');
+
+    if (!LIVE) {
+      const own = st.get(K + '_own', []); own.unshift(draft); st.set(K + '_own', own.slice(0, 40));
+      busy = false; send.disabled = false; tickRecall();
+      return;
+    }
+    try {
+      const r = await fetch(T, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ body, tag: sTag, name, uid: UID }) });
+      if (!r.ok) throw 0;
+      const s = await r.json();
+      const i = items.findIndex(x => x.id === draft.id);
+      if (i > -1 && s[0]) {
+        items[i] = s[0];
+        st.set(K + '_mine', st.get(K + '_mine', []).map(m => m.id === draft.id ? { ...m, id: s[0].id } : m));
+      }
+      render();
+    } catch (e) {
+      hint.textContent = '没送出去，内容还你。';
+      ta.value = body; count.textContent = body.length + '/200'; show('write');
+      items = items.filter(x => x.id !== draft.id); render();
+    } finally { busy = false; send.disabled = false; }
+  });
+
+  holeBtn.addEventListener('click', () => {
+    if (!items.length) return;
+    openDetail(items[Math.floor(Math.random() * items.length)].id);
+  });
+
+  /* 演示用：模拟别人回你，接真库后可删 */
+  const SIM = ['同款，我也有这个毛病', '这不叫肤浅，这叫审美', '楼主再细说一点', '我也是，一直没敢跟人说', '收藏了，回去慢慢看', '有点上头'];
+  setInterval(() => {
+    if (LIVE || document.visibilityState !== 'visible') return;
+    const ids = myIds().filter(id => items.some(x => x.id === id));
+    if (!ids.length || Math.random() > .55) return;
+    const id = ids[Math.floor(Math.random() * ids.length)];
+    cms[id] = [...(cms[id] || []), {
+      id: 'c' + Date.now() + Math.random().toString(36).slice(2, 5),
+      name: CM_NAMES[Math.floor(Math.random() * CM_NAMES.length)],
+      body: SIM[Math.floor(Math.random() * SIM.length)],
+      likes: Math.floor(Math.random() * 3), created_at: new Date().toISOString()
+    }];
+    st.set(K + '_cms', cms);
+    render(); paintUnread();
+    if (curId === id) { renderCm(id); document.getElementById('cmCount').textContent = cmCount(id) + ' 条回应'; markSeen(id); }
+  }, 22000);
+
+  const c = document.getElementById('fx'), x = c.getContext('2d');
+  let S = [], F = [];
+  function fit() {
+    const r = c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    if (!r.width) return;
+    c.width = r.width * d; c.height = r.height * d; x.setTransform(d, 0, 0, d, 0, 0);
+    S = Array.from({ length: 26 }, () => ({ x: Math.random() * r.width, y: Math.random() * r.height * .8, r: Math.random() * 1 + .3, p: Math.random() * 6.28, s: Math.random() * .02 + .006 }));
+    F = Array.from({ length: 6 }, () => ({ x: Math.random() * r.width, y: r.height * .45 + Math.random() * r.height * .5, vx: (Math.random() - .5) * .2, vy: (Math.random() - .5) * .16, p: Math.random() * 6.28 }));
+  }
+  function draw() {
+    const r = c.getBoundingClientRect();
+    x.clearRect(0, 0, r.width, r.height);
+    S.forEach(s => { s.p += s.s; x.globalAlpha = .18 + Math.abs(Math.sin(s.p)) * .5; x.fillStyle = '#dbe6f4'; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 6.29); x.fill(); });
+    F.forEach(f => {
+      f.p += .02; f.x += f.vx + Math.sin(f.p) * .1; f.y += f.vy + Math.cos(f.p * .8) * .09;
+      if (f.x < -8) f.x = r.width + 8; if (f.x > r.width + 8) f.x = -8;
+      if (f.y < r.height * .35) f.y = r.height * .35; if (f.y > r.height) f.y = r.height;
+      const g = x.createRadialGradient(f.x, f.y, 0, f.x, f.y, 6);
+      g.addColorStop(0, 'rgba(255,214,150,.8)'); g.addColorStop(1, 'rgba(255,214,150,0)');
+      x.globalAlpha = .4 + Math.sin(f.p) * .3; x.fillStyle = g; x.beginPath(); x.arc(f.x, f.y, 6, 0, 6.29); x.fill();
+    });
+    x.globalAlpha = 1;
+    if (!reduce) requestAnimationFrame(draw);
+  }
+  fit(); draw();
+  addEventListener('resize', () => { fit(); if (reduce) draw(); });
+
+  load();
+  if (LIVE) poller = setInterval(() => { if (document.visibilityState === 'visible' && !busy) load(false); }, 15000);
+})();
+</script>
+</body>
+</html>
