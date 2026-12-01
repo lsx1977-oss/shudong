@@ -88,24 +88,23 @@
     transition: transform .15s var(--ease), box-shadow .15s;
   }
   .writeBtn:active { transform: scale(.96); }
-  .mineBtn, .vaultBtn {
+  .mineBtn {
     position: relative; background: var(--surface); border: 1px solid var(--line);
     color: var(--text-2); font-size: 12px; cursor: pointer; padding: 6px 11px; border-radius: 999px;
     transition: background .15s, border-color .15s;
   }
-  .mineBtn:hover, .vaultBtn:hover { background: var(--surface-2); border-color: var(--line-2); }
+  .mineBtn:hover { background: var(--surface-2); border-color: var(--line-2); }
   .mineBtn b {
     position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; border-radius: 999px;
     background: var(--ember); color: #1b0e06; font-size: 10px; line-height: 17px; text-align: center; padding: 0 4px; font-weight: 600;
     box-shadow: 0 0 0 2px var(--bg-2), 0 0 12px rgba(229,139,98,.6);
   }
-  .vaultBtn b { color: var(--gold); font-weight: 600; margin-left: 2px; }
   .back {
     display: inline-flex; align-items: center; gap: 4px; background: transparent; border: 0;
     color: var(--text-2); font-size: 13px; cursor: pointer; padding: 4px 0;
   }
   .back::before { content: "‹"; font-size: 20px; line-height: 1; margin-top: -2px; color: var(--text-3); }
-  .vaultNum2, .who { font-size: 11.5px; color: var(--text-3); letter-spacing: .04em; min-width: 40px; text-align: right; }
+  .who { font-size: 11.5px; color: var(--text-3); letter-spacing: .04em; min-width: 40px; text-align: right; }
 
   /* ===== 树洞头图 ===== */
   .strip { position: relative; height: 150px; margin-top: -4px; }
@@ -314,10 +313,7 @@
   textarea.shake { animation: shake .4s; }
   @keyframes shake { 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
 
-  .row { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 14px; }
-  .seg { display: flex; background: var(--surface); border-radius: 999px; padding: 3px; border: 1px solid var(--line); }
-  .segBtn { border: 0; background: transparent; color: var(--text-3); font-size: 12px; padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: all .15s; }
-  .segBtn.on { background: linear-gradient(180deg, var(--gold-2), var(--gold)); color: var(--gold-ink); font-weight: 600; }
+  .row { display: flex; align-items: center; justify-content: flex-end; margin: 12px 0 14px; }
   .count { font-size: 11.5px; color: var(--text-4); font-variant-numeric: tabular-nums; }
 
   .send {
@@ -332,30 +328,6 @@
   .hint { min-height: 18px; font-size: 11.5px; color: var(--ember); text-align: center; padding-top: 8px; }
   .modeNote { margin: 2px 0 10px; font-size: 11px; color: var(--text-4); text-align: center; }
 
-  /* ===== 私密柜 ===== */
-  .lock { padding: 26px 20px 0; }
-  .lock::before {
-    content: ""; display: block; width: 46px; height: 46px; margin: 0 auto 10px; border-radius: 14px;
-    background: radial-gradient(circle at 50% 40%, rgba(233,195,143,.35), rgba(233,195,143,.06));
-    border: 1px solid var(--gold-line); box-shadow: 0 0 28px rgba(233,195,143,.25);
-  }
-  .lockLead { font-family: var(--serif); font-size: 15px; line-height: 2; color: var(--text-2); margin: 8px 0 24px; text-align: center; }
-  .lock input {
-    width: 100%; padding: 14px 16px; border-radius: var(--r-md); margin-bottom: 12px;
-    background: var(--surface-2); border: 1px solid var(--line-2); color: var(--text);
-    font-size: 16px; font-family: inherit; letter-spacing: .24em; text-align: center;
-  }
-  .lock input:focus { outline: none; border-color: var(--gold-line); }
-  .vaultList { padding: 8px 16px 0; }
-  .vItem {
-    padding: 15px 16px; margin-top: 10px; border-radius: var(--r-lg);
-    background: linear-gradient(180deg, rgba(233,195,143,.08), rgba(233,195,143,.03));
-    border: 1px solid rgba(233,195,143,.2);
-  }
-  .vItem p { margin: 0; font-family: var(--serif); font-size: 15px; line-height: 1.9; color: #efe5d6; white-space: pre-wrap; word-break: break-word; }
-  .vMeta { margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--text-3); }
-  .burn { margin-left: auto; background: transparent; border: 1px solid rgba(229,139,98,.35); color: #e9a07c; font-size: 11px; cursor: pointer; padding: 3px 10px; border-radius: 999px; }
-
   /* ===== 浮层 ===== */
   .toast {
     position: absolute; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -366,8 +338,6 @@
   }
   @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
   .orb { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: var(--gold-2); box-shadow: 0 0 18px 7px rgba(255,205,150,.55); pointer-events: none; z-index: 5; }
-  .burning { animation: burnAway .7s forwards; }
-  @keyframes burnAway { to { opacity: 0; transform: translateY(-8px) scale(.96); filter: blur(3px); } }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -385,7 +355,6 @@
         <span class="topRight">
           <button class="writeBtn" id="writeBtn">写一条</button>
           <button class="mineBtn" id="mineBtn">我的<b id="unread" hidden>0</b></button>
-          <button class="vaultBtn" id="vaultBtn">柜 <b id="vaultNum">0</b></button>
         </span>
       </div>
 
@@ -450,15 +419,11 @@
       <div class="composer">
         <textarea id="ta" maxlength="200" placeholder="我的癖好是……"></textarea>
         <div class="row">
-          <div class="seg" id="seg">
-            <button class="segBtn on" data-mode="private">私密</button>
-            <button class="segBtn" data-mode="public">投到墙上</button>
-          </div>
           <span class="count" id="count">0/200</span>
         </div>
-        <button class="send" id="send">放进洞里</button>
+        <button class="send" id="send">投到墙上</button>
         <div class="hint" id="hint"></div>
-        <p class="modeNote" id="modeNote">私密：加密存进柜子，别人看不到</p>
+        <p class="modeNote" id="modeNote">会出现在墙上，10 分钟内能收回</p>
       </div>
     </section>
 
@@ -485,21 +450,6 @@
       </div>
       <p class="mineLead">你投到墙上的。有人回应会在这里亮起来。</p>
       <div id="mineList"></div>
-    </section>
-
-    <section class="screen" id="vault">
-      <div class="topbar">
-        <button class="back" id="back2">返回</button>
-        <span class="brand">私密柜</span>
-        <span class="vaultNum2" id="vaultNum2"></span>
-      </div>
-      <div class="lock" id="lock">
-        <p class="lockLead">这些只有你能打开。<br>口令不上传，忘了就真的打不开了。</p>
-        <input id="pass" type="password" placeholder="设一个口令，或输入原来的" autocomplete="off">
-        <button class="send" id="unlock">开柜</button>
-        <p class="hint" id="lockHint"></p>
-      </div>
-      <div id="vaultList" class="vaultList" hidden></div>
     </section>
 
   </div>
@@ -539,9 +489,7 @@
   const list = document.getElementById('list');
   const hint = document.getElementById('hint');
   const doors = document.getElementById('doors');
-  const seg = document.getElementById('seg');
   const count = document.getElementById('count');
-  const modeNote = document.getElementById('modeNote');
   const unreadEl = document.getElementById('unread');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -556,7 +504,7 @@
   const PRE = ['三楼', '夜班', '后排', '角落', '顶楼', '隔断'];
   const CM_NAMES = ['三楼 21', '夜班 5', '后排 88', '角落 40', '顶楼 2', '隔断 13', '夜班 61', '后排 7'];
 
-  let tag = null, mode = 'private', busy = false, curId = null, adStyle = 'native', adIdx = 0;
+  let tag = null, busy = false, curId = null, adStyle = 'native', adIdx = 0;
 
   const st = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -571,12 +519,11 @@
   document.getElementById('badge').textContent = (hh >= 22 || hh < 2) ? '深夜场' : '白天场';
 
   function show(id) {
-    ['feed', 'write', 'vault', 'detail', 'mine'].forEach(s => document.getElementById(s).classList.toggle('on', s === id));
+    ['feed', 'write', 'detail', 'mine'].forEach(s => document.getElementById(s).classList.toggle('on', s === id));
     content.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
   }
   document.getElementById('writeBtn').addEventListener('click', () => { show('write'); setTimeout(() => ta.focus(), 150); });
-  ['back', 'back2', 'back3', 'back4'].forEach(id => document.getElementById(id).addEventListener('click', () => show('feed')));
-  document.getElementById('vaultBtn').addEventListener('click', openVault);
+  ['back', 'back3', 'back4'].forEach(id => document.getElementById(id).addEventListener('click', () => show('feed')));
   document.getElementById('mineBtn').addEventListener('click', openMine);
 
   [...document.querySelectorAll('.asBtn')].forEach(b => b.addEventListener('click', () => {
@@ -592,91 +539,12 @@
     ta.focus();
   }));
 
-  [...seg.children].forEach(b => b.addEventListener('click', () => {
-    mode = b.dataset.mode;
-    [...seg.children].forEach(x => x.classList.toggle('on', x === b));
-    send.textContent = mode === 'private' ? '放进洞里' : '投到墙上';
-    modeNote.textContent = mode === 'private' ? '私密：加密存进柜子，别人看不到' : '公开：会出现在首页，10 分钟内能收回';
-  }));
-
   ta.addEventListener('input', () => count.textContent = ta.value.length + '/200');
 
   function toast(m) {
     const t = document.createElement('div');
     t.className = 'toast'; t.textContent = m;
     app.appendChild(t); setTimeout(() => t.remove(), 2400);
-  }
-
-  /* ===== 加密（PBKDF2 + AES-GCM，密钥不出设备） ===== */
-  const enc = new TextEncoder(), dec = new TextDecoder();
-  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
-  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  let salt = st.get(K + '_salt', '');
-  if (!salt) { salt = b64(crypto.getRandomValues(new Uint8Array(16))); st.set(K + '_salt', salt); }
-  let vKey = null;
-
-  async function derive(p) {
-    const base = await crypto.subtle.importKey('raw', enc.encode(p), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(salt), iterations: 120000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  }
-  async function seal(t) {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, vKey, enc.encode(t));
-    return { iv: b64(iv), ct: b64(ct) };
-  }
-  async function openE(e) { return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(e.iv) }, vKey, unb64(e.ct))); }
-
-  function vaultNum() {
-    const n = st.get(K + '_vault', []).length;
-    document.getElementById('vaultNum').textContent = n;
-    document.getElementById('vaultNum2').textContent = n ? n + ' 条' : '';
-  }
-  vaultNum();
-
-  async function openVault() {
-    show('vault');
-    if (vKey) { document.getElementById('lock').hidden = true; renderVault(); }
-    else { document.getElementById('lock').hidden = false; setTimeout(() => document.getElementById('pass').focus(), 200); }
-  }
-  document.getElementById('unlock').addEventListener('click', unlock);
-  document.getElementById('pass').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
-
-  async function unlock() {
-    const p = document.getElementById('pass').value.trim();
-    const lh = document.getElementById('lockHint');
-    if (p.length < 4) { lh.textContent = '至少 4 位。'; return; }
-    lh.textContent = '正在开…';
-    vKey = await derive(p);
-    const vs = st.get(K + '_vault', []);
-    if (vs.length) { try { await openE(vs[0]); } catch (e) { lh.textContent = '口令不对。'; vKey = null; return; } }
-    lh.textContent = '';
-    document.getElementById('lock').hidden = true;
-    renderVault();
-  }
-
-  async function renderVault() {
-    const box = document.getElementById('vaultList');
-    box.hidden = false; box.innerHTML = '';
-    const vs = st.get(K + '_vault', []);
-    vaultNum();
-    if (!vs.length) { box.innerHTML = '<div class="empty">柜子还空着。回去写一条，选「私密」。</div>'; return; }
-    for (const e of vs) {
-      let text = '';
-      try { text = await openE(e); } catch (err) { text = '（这条解不开）'; }
-      const d = document.createElement('div');
-      d.className = 'vItem';
-      d.innerHTML = '<p>' + esc(text) + '</p><div class="vMeta"><span>' + e.d + '</span>' + (e.tag ? '<span>·</span><span>' + esc(e.tag) + '</span>' : '') + '<button class="burn">焚毁</button></div>';
-      d.querySelector('.burn').addEventListener('click', () => burn(e.id, d));
-      box.appendChild(d);
-    }
-  }
-
-  function burn(id, el) {
-    el.classList.add('burning');
-    const vs = st.get(K + '_vault', []).filter(x => x.id !== id);
-    st.set(K + '_vault', vs);
-    setTimeout(() => { el.remove(); vaultNum(); if (!vs.length) renderVault(); }, 700);
-    toast('烧掉了，找不回来了');
   }
 
   /* ===== 广告素材（换成真实直客文案） ===== */
@@ -1078,21 +946,6 @@
     const body = ta.value.trim();
     if (!body) { hint.textContent = '还没写呢。'; ta.classList.remove('shake'); void ta.offsetWidth; ta.classList.add('shake'); ta.focus(); return; }
     if (busy) return;
-
-    if (mode === 'private') {
-      if (!vKey) { hint.textContent = '先设一个私密柜口令，设好再回来点一次。'; openVault(); return; }
-      busy = true; send.disabled = true;
-      try {
-        const sealed = await seal(body);
-        const vs = st.get(K + '_vault', []);
-        vs.unshift({ id: 'v' + Date.now(), iv: sealed.iv, ct: sealed.ct, tag, d: new Date().toLocaleDateString('zh-CN') });
-        st.set(K + '_vault', vs); vaultNum();
-        fly(); ta.value = ''; count.textContent = '0/200';
-        show('feed'); toast('放进去了，只有你知道');
-      } catch (e) { hint.textContent = '加密没成功，再试一次。'; }
-      busy = false; send.disabled = false;
-      return;
-    }
 
     busy = true; send.disabled = true;
     const draft = { id: 'tmp' + Date.now(), body, tag, name, likes: 0, created_at: new Date().toISOString() };
