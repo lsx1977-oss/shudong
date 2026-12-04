@@ -40,7 +40,7 @@ alter table public.comments drop constraint if exists comments_name_len;
 alter table public.comments add  constraint comments_name_len check (char_length(name) <= 20);
 alter table public.secrets  drop constraint if exists secrets_tag_ok;
 alter table public.secrets  add  constraint secrets_tag_ok
-  check (tag is null or tag in ('身体','穿着','场景','玩法','角色','收藏'));
+  check (tag is null or tag in ('身体','穿着','场景','玩法','角色','收藏','换妻','NTR','TS'));
 
 -- ---------- 索引 ----------
 create index if not exists secrets_created_idx  on public.secrets  (created_at desc);
